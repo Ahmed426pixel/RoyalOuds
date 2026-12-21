@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% block title %}Policy pages{% endblock %}
+{% block main %}
+<div class="top"><div><h1>Policy pages</h1><p class="sub">Start a line with <code>## </code> to make a heading. Leave an empty line between paragraphs. <code>{email}</code> becomes your e-mail link and <code>{brand}</code> your store name. Empty a box to bring back the original.</p></div></div>
+<p class="note" style="margin-bottom:16px">Customers and Google read these pages. Have them reviewed by someone who knows the law.</p>
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% for k, (title, body) in pg.items() %}
+  <div class="card">
+    <h2><a href="{{ url_for(k) }}" target="_blank">/{{ k }} ↗</a></h2>
+    <div style="display:grid;gap:12px;margin-top:10px">
+      <label class="fld">Title<input name="{{ k }}-title" value="{{ title }}"></label>
+      <label class="fld">Text<textarea name="{{ k }}-body" rows="16">{{ body }}</textarea></label>
+    </div>
+  </div>
+  {% endfor %}
+  <div class="savebar"><button class="btn" type="submit">Save pages</button></div>
+</form>
+{% endblock %}

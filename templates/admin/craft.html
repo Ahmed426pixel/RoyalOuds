@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block title %}Craft section{% endblock %}
+{% block main %}
+<div class="top"><div><h1>The craft</h1><p class="sub">The four steps on the home page. Its title is under Site text → Home page: sections.</p></div></div>
+<form method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% for c in items %}
+  <div class="card">
+    <h2>Step {{ loop.index }}</h2>
+    <div class="cols">
+      <div style="display:grid;gap:14px">
+        <label class="fld">Title<input name="t{{ loop.index0 }}" value="{{ c.title }}" maxlength="80"></label>
+        <label class="fld">Text<textarea name="b{{ loop.index0 }}" rows="3" maxlength="400">{{ c.body }}</textarea></label>
+        <label class="fld">New photo (optional) <span class="hint">cropped to 4:5</span><input type="file" name="i{{ loop.index0 }}" accept="image/jpeg,image/png,image/webp"></label>
+      </div>
+      <img src="{{ img(c.img) }}" alt="" style="width:100%;max-width:220px;border-radius:8px">
+    </div>
+  </div>
+  {% endfor %}
+  <div class="savebar"><button class="btn" type="submit">Save</button></div>
+</form>
+{% endblock %}

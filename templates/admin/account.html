@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% block title %}Login{% endblock %}
+{% block main %}
+<div class="top"><h1>Login and password</h1></div>
+<div class="card" style="max-width:640px">
+  <dl class="kv">
+    <dt>Username</dt><dd><code>{{ user }}</code></dd>
+    <dt>Password</dt><dd>Fixed, kept only as a secure hash in <code>config.py</code> (the password itself is not stored anywhere on the site).</dd>
+    <dt>Stay logged in</dt><dd>{{ hours }} hours, then the password is asked again.</dd>
+    <dt>Guessing</dt><dd>After 6 wrong tries from one connection, logins from it are blocked for 15 minutes.</dd>
+  </dl>
+  <h2 style="margin-top:22px">To change the password</h2>
+  <ol style="margin:8px 0 0 18px;padding:0;line-height:1.7">
+    <li>Open a console in the site's folder (on PythonAnywhere: <b>Consoles → Bash</b>, then <code>cd</code> into the folder).</li>
+    <li>Run <code>python set_admin_password.py</code> and type the new password twice.</li>
+    <li>Reload the website (on PythonAnywhere: the green <b>Reload</b> button on the Web tab). Every device is logged out.</li>
+  </ol>
+</div>
+{% endblock %}

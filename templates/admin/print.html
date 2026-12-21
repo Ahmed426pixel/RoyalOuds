@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{ o.number }}</title>
+<style>
+body{font:14px/1.5 system-ui,sans-serif;color:#111;max-width:720px;margin:30px auto;padding:0 20px}
+h1{font:400 28px/1 Georgia,serif;letter-spacing:.2em;text-transform:uppercase;margin:0 0 4px}
+table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:8px 6px;border-bottom:1px solid #ddd;text-align:left}.r{text-align:right}
+.box{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}.muted{color:#666}
+@media print{button{display:none}}
+</style></head>
+<body>
+<button data-print style="float:right">Print</button>
+<h1>{{ s.brand }}</h1>
+<p class="muted">{{ s.tagline }}</p>
+<div class="box">
+  <div><b>Order {{ o.number }}</b><br>{{ when(o.created) }}<br>{{ method_label(o.method) }} · {{ label(PAYMENT_STATUSES, o.payment) }}<br>Courier: {{ s.courier_name }}</div>
+  <div><b>Deliver to</b><br>{{ o.name }}<br>{{ o.phone }}<br>{{ o.address }}<br>{{ o.city }}</div>
+</div>
+<table>
+<tr><th>Item</th><th>Size</th><th class="r">Qty</th><th class="r">Amount</th></tr>
+{% for i in o['items'] %}<tr><td>{{ i.name }}</td><td>{{ i.size }}</td><td class="r">{{ i.qty }}</td><td class="r">{{ i.line_total|money }}</td></tr>{% endfor %}
+<tr><td colspan="3" class="r">Delivery</td><td class="r">{{ o.delivery|money if o.delivery else 'Free' }}</td></tr>
+<tr><td colspan="3" class="r"><b>Total</b></td><td class="r"><b>{{ o.total|money }}</b></td></tr>
+{% if o.method == 'cod' and o.payment != 'paid' %}<tr><td colspan="3" class="r"><b>To collect in cash</b></td><td class="r"><b>{{ o.total|money }}</b></td></tr>{% endif %}
+</table>
+{% if o.notes %}<p><b>Notes:</b> {{ o.notes }}</p>{% endif %}
+<p class="muted">{{ s.email }}{% if s.phone %} · {{ s.phone }}{% endif %}</p>
+<script src="{{ asset('js/admin.js') }}" defer></script>
+</body></html>

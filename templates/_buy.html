@@ -1,0 +1,41 @@
+{# The order box for one product (p). Used on the product page and the shop page. #}
+{% set first = (p.variants|rejectattr('sold_out')|first) or p.variants|first %}
+<form class="buy{% if compact %} buy-compact{% endif %}" data-buy novalidate>
+  <p class="buy-price" data-buy-price>
+    <span class="now">{{ first.price|money }}</span>
+    <s class="was"{% if not first.compare_at %} hidden{% endif %}>{{ (first.compare_at or 0)|money }}</s>
+  </p>
+  {% if p.variants|length > 1 or not compact %}
+  <fieldset class="sizes">
+    <legend class="lbl">{{ t('buy.size') }}</legend>
+    <div class="size-list">
+      {% for v in p.variants %}
+      <label class="size{% if v.sold_out %} out{% endif %}">
+        <input type="radio" name="variant" value="{{ v.id }}" data-price="{{ v.price|money }}" data-was="{{ (v.compare_at or 0)|money if v.compare_at else '' }}" data-stock="{{ '' if v.stock is none else v.stock }}" {% if v.id == first.id %}checked{% endif %} {% if v.sold_out %}disabled{% endif %}>
+        <span><b>{{ v.label }}</b><em>{% if v.sold_out %}{{ t('buy.sold_out') }}{% else %}{{ v.price|money }}{% endif %}</em></span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% else %}
+  <input type="hidden" name="variant" value="{{ first.id }}" data-price="{{ first.price|money }}" data-was="{{ (first.compare_at or 0)|money if first.compare_at else '' }}" data-stock="{{ '' if first.stock is none else first.stock }}">
+  <p class="lbl buy-size">{{ first.label }}</p>
+  {% endif %}
+  <p class="buy-low lbl" data-buy-low data-tpl="{{ t('buy.low') }}"{% if first.stock is none or first.stock > 3 or first.stock <= 0 %} hidden{% endif %}>{{ t('buy.low', n=first.stock if first.stock is not none else '') }}</p>
+  {% if p.sold_out %}
+  <p class="buy-out">{{ t('buy.sold_out') }}</p>
+  {% else %}
+  <div class="buy-row">
+    {% if not compact %}
+    <div class="qty" aria-label="{{ t('buy.qty') }}">
+      <button type="button" data-q="-1" aria-label="One less">&minus;</button>
+      <input name="qty" type="number" inputmode="numeric" min="1" max="20" value="1" aria-label="{{ t('buy.qty') }}">
+      <button type="button" data-q="1" aria-label="One more">+</button>
+    </div>
+    {% endif %}
+    <button class="btn" type="submit"><span>{{ t('buy.add') }}</span>{% include "_arrow.html" %}</button>
+    {% if not compact %}<button class="btn btn-line" type="button" data-now><span>{{ t('buy.now') }}</span></button>{% endif %}
+  </div>
+  {% endif %}
+  <p class="buy-status" data-buy-status role="status" aria-live="polite" data-added="{{ t('buy.added') }}"></p>
+</form>

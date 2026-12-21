@@ -1,0 +1,117 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ p.name or 'New product' }}{% endblock %}
+{% block main %}
+<div class="top">
+  <div><h1>{{ p.name or 'New product' }}</h1>{% if p.id %}<p class="sub">Web address: <a href="{{ url_for('attar', slug=p.slug) }}" target="_blank">/attar/{{ p.slug }}</a>{% if p.film %} · plays its scroll film (folder static/frames/{{ p.film_dir }}){% else %} · no film (shows the photo){% endif %}</p>{% endif %}</div>
+  <a class="btn light" href="{{ url_for('admin.products') }}">← All products</a>
+</div>
+<form method="post" enctype="multipart/form-data" id="pform">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+
+  <div class="card">
+    <h2>Name and basics</h2>
+    <div class="grid2">
+      <label class="fld">Name<input name="name" value="{{ p.name }}" required maxlength="80" placeholder="Oud Kinam"></label>
+      <label class="fld">Part of the name in gold italic <span class="hint">The end of the name, e.g. "Kinam" or "Oud". Leave empty for none.</span><input name="italic" value="{{ p.n2 }}" maxlength="80"></label>
+      <label class="fld">Web address <span class="hint">small letters, numbers and dashes, e.g. oud-royale{% if p.id %}. If you change it, the old address keeps working and sends people (and Google) to the new one.{% endif %}</span><input name="slug" value="{{ p.slug }}" pattern="[a-z0-9\-]+" maxlength="60" placeholder="made from the name"></label>
+      <label class="fld">Type<input name="kind" value="{{ p.kind }}" maxlength="80" placeholder="Cambodian oud oil"></label>
+      <label class="fld">Edition size <span class="hint">e.g. 40. Leave empty to hide "Edition of".</span><input name="edition" value="{{ p.edition }}" maxlength="20"></label>
+      <label class="fld">Oil colour <span class="hint">used for the glow and accents</span><input type="color" name="oil" value="{{ p.oil }}"></label>
+      <label class="fld">Position <span class="hint">lower comes first</span><input type="number" name="position" value="{{ p.position }}" min="0" max="999"></label>
+      <label class="check span2"><input type="checkbox" name="active" {{ 'checked' if p.active }}> Show this product on the site</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Sizes, prices and stock</h2>
+    <p class="hint" style="margin-bottom:12px">Each row is one size the customer can choose: an amount and a unit (mg, g, ml, tola, kg or l), and its price. Leave <b>Stock</b> empty for unlimited; put a number to count it down with every order (it shows "Sold out" at 0). <b>Was</b> is an optional old price shown crossed out. Tick <b>Remove</b> to delete a size.</p>
+    <div class="tablewrap"><table class="vtable">
+      <tr><th>Amount</th><th>Unit</th><th>Price ({{ s.currency }})</th><th>Was</th><th>Stock</th><th>Show</th><th>Remove</th></tr>
+      {% set vs = p.all_variants %}
+      {% for i in range(vs|length + 3) %}
+      {% set v = vs[i] if i < vs|length else none %}
+      <tr>
+        <td><input type="hidden" name="v{{ i }}-id" value="{{ v.id if v and v.id else '' }}"><input class="w-amt" name="v{{ i }}-amount" inputmode="decimal" value="{{ ('%g' % v.amount) if v else '' }}" placeholder="{{ 'e.g. 500' if not v }}"></td>
+        <td><select class="w-unit" name="v{{ i }}-unit">{% for u in UNITS %}<option {{ 'selected' if (v and v.unit == u) or (not v and u == 'ml') }}>{{ u }}</option>{% endfor %}</select></td>
+        <td><input class="w-price" name="v{{ i }}-price" inputmode="numeric" value="{{ v.price if v else '' }}"></td>
+        <td><input class="w-price" name="v{{ i }}-compare" inputmode="numeric" value="{{ v.compare_at if v and v.compare_at else '' }}"></td>
+        <td><input class="w-stock" name="v{{ i }}-stock" inputmode="numeric" value="{{ v.stock if v and v.stock is not none else '' }}" placeholder="∞"></td>
+        <td><input type="checkbox" name="v{{ i }}-active" {{ 'checked' if not v or v.active }} aria-label="Show this size"></td>
+        <td>{% if v %}<input type="checkbox" name="v{{ i }}-delete" aria-label="Remove this size">{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    <input type="hidden" name="vcount" value="{{ p.all_variants|length + 3 }}">
+    <p style="margin-top:10px"><button class="btn light small" type="button" data-add-size>+ Add another size</button></p>
+  </div>
+
+  <div class="card">
+    <h2>Words</h2>
+    <div class="grid2">
+      <label class="fld span2">One-line description<input name="line" value="{{ p.line }}" maxlength="300"></label>
+      <label class="fld span2">The story <span class="hint">the long paragraph on the product page</span><textarea name="story" rows="5">{{ p.story }}</textarea></label>
+      <label class="fld">Opens (top notes)<input name="top" value="{{ p.top }}"></label>
+      <label class="fld">Heart<input name="heart" value="{{ p.heart }}"></label>
+      <label class="fld">Stays (base notes)<input name="base" value="{{ p.base }}"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Google (search results)</h2>
+    <p class="hint" style="margin-bottom:12px">Leave empty to use the automatic title and description (shown greyed). Keep the title under about 60 characters and the description under about 160.</p>
+    <div class="grid2">
+      <label class="fld span2">Title on Google <span class="hint" data-count="seo_title"></span><input name="seo_title" value="{{ p.seo_title }}" maxlength="70" placeholder="{{ seo_default.title }}"></label>
+      <label class="fld span2">Description on Google <span class="hint" data-count="seo_description"></span><textarea name="seo_description" rows="3" maxlength="320" placeholder="{{ seo_default.desc }}">{{ p.seo_description }}</textarea></label>
+      <div class="serp span2" aria-hidden="true">
+        <span class="serp-url">{{ request.url_root.rstrip('/') }}/attar/{{ p.slug or '…' }}</span>
+        <span class="serp-title" data-serp-title></span>
+        <span class="serp-desc" data-serp-desc></span>
+      </div>
+    </div>
+  </div>
+
+  {% if p.film %}
+  <div class="card">
+    <h2>Words over the film</h2>
+    <p class="hint" style="margin-bottom:12px">The film has 240 frames. Each block shows from its first frame to its last frame while the visitor scrolls.</p>
+    {% for i in range(3) %}{% set c = p.chapters[i] if i < p.chapters|length else none %}
+    <div class="grid2" style="padding:12px 0;border-top:1px solid var(--line)">
+      <label class="fld">Block {{ i + 1 }}: title<input name="ch{{ i }}-title" value="{{ c.title if c else '' }}"></label>
+      <div class="grid2"><label class="fld">From frame<input type="number" min="1" max="240" name="ch{{ i }}-a" value="{{ c.a if c else 10 + i * 78 }}"></label><label class="fld">To frame<input type="number" min="1" max="240" name="ch{{ i }}-b" value="{{ c.b if c else 80 + i * 78 }}"></label></div>
+      <label class="fld span2">Text<textarea name="ch{{ i }}-body" rows="2">{{ c.body if c else '' }}</textarea></label>
+    </div>
+    {% endfor %}
+    <label class="check" style="margin-top:10px"><input type="checkbox" name="upright" {{ 'checked' if p.upright }}> The film was shot upright (9:16)</label>
+  </div>
+  {% else %}
+  <input type="hidden" name="upright" value="{{ '1' if p.upright else '' }}">
+  {% endif %}
+
+  <div class="card">
+    <h2>Photos</h2>
+    <div class="imgs">
+      <figure>
+        {% if p.img_card %}<img src="{{ img(p.img_card) }}" alt="">{% endif %}
+        <label class="fld">Bottle photo (upright){% if not p.id %} <span class="hint">required</span>{% endif %}<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+        <span class="hint">Used on cards, the shop, the bag and the menu. Cropped to 3:4.</span>
+      </figure>
+      <figure>
+        {% if p.img_wide %}<img src="{{ img(p.img_wide) }}" alt="">{% endif %}
+        <label class="fld">Wide photo (optional)<input type="file" name="wide" accept="image/jpeg,image/png,image/webp"></label>
+        <span class="hint">Used for "Next" and the viewing section. Cropped to 16:10.</span>
+      </figure>
+    </div>
+  </div>
+
+  <div class="savebar"><button class="btn" type="submit">Save product</button>{% if p.id %}<a class="btn light" href="{{ url_for('attar', slug=p.slug) }}" target="_blank">See it on the site ↗</a>{% endif %}</div>
+</form>
+
+{% if p.id %}
+<form class="card" method="post" action="{{ url_for('admin.product_delete', pid=p.id) }}" data-confirm="{{ 'Delete ' ~ p.name ~ ' for good? This cannot be undone.' }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <h2>Delete product</h2>
+  <p class="hint" style="margin-bottom:12px">To take it off the site for a while, untick "Show this product on the site" instead. Deleting cannot be undone; past orders keep its name.</p>
+  <button class="btn danger" type="submit">Delete {{ p.name }}</button>
+</form>
+{% endif %}
+{% endblock %}

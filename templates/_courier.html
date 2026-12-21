@@ -1,0 +1,8 @@
+{# "Delivered by Daewoo Fastex" with the courier's real logo (Settings > Delivery, or static/img/daewoo-fastex-logo.png), or its name until a logo is added. #}
+{% set c = courier() %}
+{% if c.name %}
+<p class="courier{% if courier_big %} courier-big{% endif %}{% if c.logo %} has-logo{% endif %}">
+  {% if not c.logo %}<span class="courier-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 6.5h11v9h-11zM13.5 9.5h4l3 3.2v2.8h-7"/><circle cx="6.5" cy="17.2" r="1.8"/><circle cx="17.2" cy="17.2" r="1.8"/></svg></span>{% endif %}
+  <span class="courier-txt"><small>{{ t('buy.courier') }}</small>{% if c.logo %}<img src="{{ c.logo }}" alt="{{ c.name }}" loading="lazy" decoding="async">{% else %}<b>{{ c.name }}</b>{% endif %}</span>
+</p>
+{% endif %}

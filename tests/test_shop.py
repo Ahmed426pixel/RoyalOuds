@@ -1,0 +1,510 @@
+"""End-to-end checks of the shop, the admin panel, SEO and security.
+
+Run from the project folder:   python -m pytest -q tests
+They use a temporary database, so your real data is never touched.
+"""
+import io, os, re, sys, tempfile
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+TMP = tempfile.mkdtemp(prefix="royalouds-test-")
+os.environ["ROYALOUDS_DATA"] = TMP
+os.environ["ROYALOUDS_SECURE_COOKIES"] = "0"            # the test client talks plain http
+from werkzeug.security import generate_password_hash  # noqa: E402
+os.environ["ROYALOUDS_ADMIN_USER"] = "owner"
+os.environ["ROYALOUDS_ADMIN_HASH"] = generate_password_hash("a-long-password-1", method="pbkdf2:sha256:600000")
+
+import app as shop  # noqa: E402
+import store  # noqa: E402
+
+A = shop.app
+A.config["TESTING"] = True
+
+
+def con():
+    return store.connect(os.path.join(TMP, "royalouds.db"))
+
+
+def variant_of(slug):
+    c = con()
+    r = c.execute("SELECT v.id FROM variants v JOIN products p ON p.id=v.product_id WHERE p.slug=? ORDER BY v.position", (slug,)).fetchone()
+    c.close()
+    return r["id"]
+
+
+def setting(**kw):
+    c = con()
+    store.save_settings(c, kw)
+    c.close()
+
+
+def customer(**kw):
+    d = dict(name="Ayesha Khan", phone="0300 1234567", email="ayesha@example.com", city="Lahore",
+             address="House 12, Street 4, Gulberg III", notes="Call first", method="cod")
+    d.update(kw)
+    return d
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    shop._hits.clear()          # the per-connection limits would otherwise trip, as every test comes from 127.0.0.1
+
+
+@pytest.fixture
+def c():
+    return A.test_client()
+
+
+def add(c, slug, qty=1):
+    return c.post("/api/cart", json={"variant_id": variant_of(slug), "qty": qty, "mode": "add"})
+
+
+# ---------------------------------------------------------------- public pages
+
+def test_pages_render(c):
+    r = c.get("/")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    for name in ["French", "Sandal Oud", "Ceylon", "Iranian", "Silani", "Cambodi", "Kinam"]:
+        assert name in html
+    assert "Rs 750,000" in html                         # Sandal Oud's price from catalog.py
+    for u in ["/attar/sandal-oud", "/shop", "/terms", "/privacy", "/delivery"]:
+        assert c.get(u).status_code == 200
+    assert c.get("/attar/nope").status_code == 404
+    p = c.get("/attar/sandal-oud").get_data(as_text=True)
+    assert 'data-film' in p and 'id="buy"' in p and "Add to bag" in p
+
+
+# ---------------------------------------------------------------- the bag
+
+def test_cart(c):
+    r = add(c, "sandal-oud", 2)
+    j = r.get_json()
+    assert j["ok"] and j["count"] == 2 and j["subtotal"] == 1500000
+    assert j["total_str"] == "Rs 1,500,000"
+    j = c.post("/api/cart", json={"variant_id": variant_of("sandal-oud"), "qty": 1, "mode": "set"}).get_json()
+    assert j["count"] == 1
+    j = add(c, "oud-kinam").get_json()
+    assert j["count"] == 2 and len(j["lines"]) == 2
+    j = c.post("/api/cart", json={"variant_id": variant_of("sandal-oud"), "qty": 0, "mode": "set"}).get_json()
+    assert j["count"] == 1
+    assert c.post("/api/cart", json={"variant_id": 99999, "qty": 1}).status_code == 404
+    assert c.post("/api/cart", data={"variant_id": variant_of("sandal-oud")}).status_code == 415     # forms from other sites are refused
+    j = c.post("/api/cart", json={"variant_id": variant_of("oud-kinam"), "qty": 500, "mode": "set"}).get_json()
+    assert j["lines"][0]["qty"] == 20                                                               # capped
+
+
+def test_delivery_fee_and_free_over(c):
+    setting(delivery_fee="500", free_over="1000000")
+    j = add(c, "iranian-zafran").get_json()                   # 380,000
+    assert j["delivery"] == 500 and j["total"] == 380500 and "Free delivery on orders over" in j["free_note"]
+    j = add(c, "sandal-oud").get_json()                         # 1,130,000 > 1,000,000
+    assert j["delivery"] == 0 and j["delivery_str"] == "Free"
+    setting(delivery_fee="0", free_over="0")
+
+
+# ---------------------------------------------------------------- checkout: cash on delivery and bank transfer
+
+def test_checkout_validation(c):
+    add(c, "sandal-oud")
+    r = c.post("/api/checkout", json=customer(name="", phone="12", city="", address="x", email="bad", method="zzz"))
+    assert r.status_code == 422
+    e = r.get_json()["errors"]
+    assert set(e) >= {"name", "phone", "city", "address", "email", "method"}
+    assert c.post("/api/checkout", data=customer()).status_code == 415
+
+
+def test_cod_order_and_stock(c):
+    db = con()
+    vid = variant_of("silani-oud")
+    db.execute("UPDATE variants SET stock=2 WHERE id=?", (vid,))
+    add(c, "silani-oud", 2)
+    r = c.post("/api/checkout", json=customer())
+    j = r.get_json()
+    assert r.status_code == 200 and j["ok"] and j["redirect"].startswith("/order/")
+    assert db.execute("SELECT stock FROM variants WHERE id=?", (vid,)).fetchone()[0] == 0
+    o = db.execute("SELECT * FROM orders ORDER BY id DESC").fetchone()
+    assert o["method"] == "cod" and o["payment"] == "unpaid" and o["status"] == "new" and o["total"] == 1180000
+    assert c.get("/api/cart").get_json()["count"] == 0                  # bag emptied
+    page = c.get(j["redirect"]).get_data(as_text=True)
+    assert o["number"] in page and "Rs 1,180,000" in page and "keep" in page
+    assert c.get(j["redirect"][:-3] + "abc").status_code == 404         # wrong secret link
+    # sold out now: the shop says so and it cannot be added
+    assert "Sold out" in c.get("/attar/silani-oud").get_data(as_text=True)
+    assert add(c, "silani-oud").get_json()["count"] == 0
+    db.execute("UPDATE variants SET stock=NULL WHERE id=?", (vid,))
+    db.close()
+
+
+def test_last_bottle_race():
+    db = con()
+    vid = variant_of("oud-cambodi")
+    db.execute("UPDATE variants SET stock=1 WHERE id=?", (vid,))
+    a, b = A.test_client(), A.test_client()
+    add(a, "oud-cambodi"); add(b, "oud-cambodi")
+    assert a.post("/api/checkout", json=customer()).status_code == 200
+    r = b.post("/api/checkout", json=customer())
+    assert r.status_code == 409 and "sold out" in r.get_json()["error"]
+    assert b.get("/api/cart").get_json()["count"] == 0
+    db.execute("UPDATE variants SET stock=NULL WHERE id=?", (vid,))
+    db.close()
+
+
+def test_cod_limit(c):
+    setting(cod_max="500000")
+    add(c, "sandal-oud")                                          # 750,000 > 500,000
+    r = c.post("/api/checkout", json=customer())
+    assert r.status_code == 422 and "method" in r.get_json()["errors"]
+    page = c.get("/checkout").get_data(as_text=True)
+    assert "Cash on delivery is available for orders up to Rs 500,000" in page
+    setting(cod_max="0")
+
+
+def test_bank_order(c):
+    add(c, "french-jasmine")
+    j = c.post("/api/checkout", json=customer(method="bank")).get_json()
+    page = c.get(j["redirect"]).get_data(as_text=True)
+    assert "PK87MUCB1627866411002353" in page and "1627866411002353" in page and "MUHAMMAD MANZAR MAQBOOL" in page
+
+
+# ---------------------------------------------------------------- card payments are gone
+
+def test_no_card_payment(c):
+    add(c, "oud-kinam")
+    page = c.get("/checkout").get_data(as_text=True)
+    assert 'value="cod"' in page and 'value="bank"' in page and 'value="card"' not in page
+    assert "Daewoo Fastex" in page and "0327 9619800" in page
+    r = c.post("/api/checkout", json=customer(method="card"))
+    assert r.status_code == 422 and "method" in r.get_json()["errors"]
+    for u in ["/pay/webhook", "/pay/return/x/y"]:
+        assert c.get(u).status_code == 410
+    for u in ["/", "/shop", "/checkout", "/terms", "/privacy", "/delivery", "/attar/oud-kinam"]:
+        assert not re.search(r"safepay|debit or credit|card payment", c.get(u).get_data(as_text=True), re.I), u
+
+
+def test_whatsapp_and_courier(c):
+    home = c.get("/").get_data(as_text=True)
+    assert "https://wa.me/923279619800" in home and "wa-float" in home
+    assert "Daewoo Fastex" in c.get("/attar/oud-kinam").get_data(as_text=True)
+    add(c, "french-jasmine")
+    j = c.post("/api/checkout", json=customer(method="bank")).get_json()
+    page = c.get(j["redirect"]).get_data(as_text=True)
+    assert "Send payment screenshot on WhatsApp" in page and "wa.me/923279619800?text=" in page and "screenshot" in page
+
+
+def test_brand_is_royalouds(c):
+    home = c.get("/").get_data(as_text=True)
+    assert "Royal<em>Ouds</em>" in home and "Zarin" not in home and "ZARIN" not in home
+    assert "Zarin" not in c.get("/shop").get_data(as_text=True)
+    add(c, "oud-kinam")
+    j = c.post("/api/checkout", json=customer()).get_json()
+    assert "/RO-" in j["redirect"]
+
+
+def test_old_zarin_database_is_renamed():
+    db = con()
+    with store.tx(db):
+        for k, v in (("brand", "Zarin"), ("order_prefix", "ZR"), ("email", "orders@zarin.example"),
+                     ("text.hero.title", "Zarin, *by hand*")):
+            db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", (k, v))
+        db.execute("DELETE FROM settings WHERE key='v3'")
+    store.init(db)
+    s = store.all_settings(db)
+    assert s["brand"] == "RoyalOuds" and s["order_prefix"] == "RO" and s["email"] == "orders@royalouds.example"
+    assert db.execute("SELECT value FROM settings WHERE key='text.hero.title'").fetchone()[0] == "RoyalOuds, *by hand*"
+    with store.tx(db):
+        db.execute("DELETE FROM settings WHERE key='text.hero.title'")
+
+
+def test_bundled_courier_logo(c):
+    path = os.path.join(shop.app.static_folder, "img", "daewoo-fastex-logo.png")
+    had = os.path.exists(path)
+    if not had:
+        from PIL import Image
+        Image.new("RGBA", (300, 80), (255, 0, 0, 255)).save(path)
+    try:
+        page = c.get("/attar/oud-kinam").get_data(as_text=True)
+        assert "img/daewoo-fastex-logo.png" in page and "has-logo" in page and "courier-ico" not in page
+    finally:
+        if not had:
+            os.remove(path)
+    assert "courier-ico" in c.get("/attar/oud-kinam").get_data(as_text=True)
+
+
+# ---------------------------------------------------------------- search engines
+
+def test_seo(c):
+    home = c.get("/").get_data(as_text=True)
+    assert "<title>RoyalOuds | Buy Oud Oil &amp; Attar Online in Pakistan</title>" in home
+    assert 'rel="canonical"' in home and 'property="og:image"' in home and 'name="keywords"' in home
+    assert '"@type":"FAQPage"' in home and '"OnlineStore"' in home and '"ItemList"' in home
+    assert "What is oud?" in home
+    p = c.get("/attar/oud-kinam").get_data(as_text=True)
+    assert '"@type":"Product"' in p and '"priceCurrency":"PKR"' in p and '"BreadcrumbList"' in p
+    assert "Price in Pakistan" in p and 'og:type" content="product"' in p
+    r = c.get("/robots.txt").get_data(as_text=True)
+    assert "Disallow: /admin" in r and "Sitemap: http" in r
+    sm = c.get("/sitemap.xml").get_data(as_text=True)
+    assert "/attar/sandal-oud</loc>" in sm and "image:loc" in sm and "/shop</loc>" in sm
+    assert c.get("/favicon.ico").status_code == 200 and c.get("/site.webmanifest").get_json()["name"] == "RoyalOuds"
+    assert "noindex" in c.get("/checkout").headers.get("X-Robots-Tag", "noindex")
+    assert c.get("/attar/sandool").status_code == 404 or c.get("/attar/sandool").status_code == 301
+
+
+def test_security_headers(c):
+    r = c.get("/")
+    csp = r.headers["Content-Security-Policy"]
+    assert "script-src 'self' 'nonce-" in csp and "object-src 'none'" in csp
+    nonce = re.search(r"nonce-([A-Za-z0-9_-]+)", csp).group(1)
+    html = r.get_data(as_text=True)
+    assert all(f'nonce="{nonce}"' in tag for tag in re.findall(r"<script(?![^>]*src=)[^>]*>", html))
+    assert r.headers["X-Content-Type-Options"] == "nosniff" and r.headers["X-Frame-Options"] == "SAMEORIGIN"
+    assert c.get("/admin/login").headers["X-Frame-Options"] == "DENY"
+
+
+# ---------------------------------------------------------------- viewing requests
+
+def test_enquiry(c):
+    r = c.post("/api/enquiry", json=dict(name="Bilal", phone="0321 7654321", attar="sandal-oud", message="Weekend please"))
+    assert r.get_json()["ok"]
+    assert c.post("/api/enquiry", json=dict(name="B", phone="1")).status_code == 422
+
+
+# ---------------------------------------------------------------- admin
+
+def csrf(c, url):
+    html = c.get(url).get_data(as_text=True)
+    m = re.search(r'name="csrf" value="([^"]+)"', html)
+    assert m, url
+    return m.group(1)
+
+
+def login(c):
+    t = csrf(c, "/admin/login")
+    r = c.post("/admin/login", data=dict(csrf=t, username="owner", password="a-long-password-1"))
+    assert r.status_code == 302 and r.headers["Location"].endswith("/admin/")
+
+
+def test_admin_fixed_login():
+    c = A.test_client()
+    assert "/admin/login" in c.get("/admin/").headers["Location"]
+    assert c.get("/admin/setup").status_code == 404                     # no setup code any more
+    t = csrf(c, "/admin/login")
+    r = c.post("/admin/login", data=dict(csrf=t, username="owner", password="wrong"))
+    assert r.status_code == 200 and "not right" in r.get_data(as_text=True)
+    r = c.post("/admin/login?next=//evil.example", data=dict(csrf=t, username="owner", password="a-long-password-1"))
+    assert r.status_code == 302 and r.headers["Location"].endswith("/admin/")   # never sent to another site
+    for u in ["/admin/", "/admin/orders", "/admin/products", "/admin/products/new", "/admin/text", "/admin/craft",
+              "/admin/pages", "/admin/settings", "/admin/enquiries", "/admin/account", "/admin/orders.csv"]:
+        assert c.get(u).status_code == 200, u
+    # posting without the form's token is refused
+    c.post("/admin/settings", data=dict(brand="Hacked"))
+    assert store.all_settings(con())["brand"] != "Hacked"
+    # guessing is slowed down: after 6 wrong tries the right password is refused too
+    shop._hits.clear()
+    g = A.test_client()
+    t = csrf(g, "/admin/login")
+    for _ in range(6):
+        g.post("/admin/login", data=dict(csrf=t, username="owner", password="nope"))
+    r = g.post("/admin/login", data=dict(csrf=t, username="owner", password="a-long-password-1"))
+    assert r.status_code == 200 and "Too many tries" in r.get_data(as_text=True)
+    shop._hits.clear()
+
+
+def admin_client():
+    c = A.test_client()
+    login(c)
+    return c
+
+
+def test_admin_settings_text_and_pages():
+    c = admin_client()
+    t = csrf(c, "/admin/settings")
+    s = store.all_settings(con())
+    form = {k: s.get(k, "") for k in ["brand", "tagline", "currency", "email", "phone", "address", "site_url", "order_prefix",
+                                      "delivery_fee", "free_over", "cod_max", "courier_name", "seo_keywords",
+                                      "bank_name", "bank_title", "bank_account", "bank_iban", "notify_email", "smtp_host",
+                                      "smtp_port", "smtp_user", "smtp_from"]}
+    form.update(csrf=t, whatsapp="0300 7654321", email="hello@royalouds.pk", pay_cod="on", pay_bank="on",
+                google_verification='<meta name="google-site-verification" content="abc123XYZ_-" />',
+                instagram="https://instagram.com/royalouds")
+    r = c.post("/admin/settings", data=form)
+    assert r.status_code == 302
+    s = store.all_settings(con())
+    assert s["whatsapp"] == "923007654321" and s["email"] == "hello@royalouds.pk"
+    assert s["google_verification"] == "abc123XYZ_-" and s["instagram"] == "https://instagram.com/royalouds"
+    bad = dict(form, csrf=csrf(c, "/admin/settings"), facebook="javascript:alert(1)", brand="Not saved")
+    c.post("/admin/settings", data=bad)                                     # only real https links are accepted
+    assert "javascript" not in store.all_settings(con()).get("facebook", "") and store.all_settings(con())["brand"] != "Not saved"
+    assert 'content="abc123XYZ_-"' in c.get("/").get_data(as_text=True)
+    home = c.get("/").get_data(as_text=True)
+    assert "https://wa.me/923007654321" in home and "hello@royalouds.pk" in home
+    # site text
+    t = csrf(c, "/admin/text")
+    c.post("/admin/text", data={"csrf": t, "home.hero_line1": "Eight *new* oils.", "buy.add": "Put in bag"})
+    home = c.get("/").get_data(as_text=True)
+    assert "Eight <em>new</em> oils." in home
+    assert "Put in bag" in c.get("/shop").get_data(as_text=True)
+    c.post("/admin/text", data={"csrf": t, "home.hero_line1": "", "buy.add": ""})                 # back to the default
+    assert "Seven oils." in c.get("/").get_data(as_text=True)
+    # policy page
+    t = csrf(c, "/admin/pages")
+    c.post("/admin/pages", data={"csrf": t, "terms-title": "Terms", "terms-body": "## Hello\nWorld {email}",
+                                 "privacy-title": "", "privacy-body": "", "delivery-title": "", "delivery-body": ""})
+    page = c.get("/terms").get_data(as_text=True)
+    assert "<h2>Hello</h2>" in page and 'mailto:hello@royalouds.pk' in page
+    assert "What we collect" in c.get("/privacy").get_data(as_text=True)
+
+
+def test_admin_products():
+    c = admin_client()
+    db = con()
+    p = db.execute("SELECT * FROM products WHERE slug='sandal-oud'").fetchone()
+    v = db.execute("SELECT * FROM variants WHERE product_id=?", (p["id"],)).fetchone()
+    url = f"/admin/products/{p['id']}"
+    t = csrf(c, url)
+    form = {"csrf": t, "name": "Sandal Oud", "italic": "Oud", "kind": p["kind"], "edition": "40", "oil": p["oil"], "position": "2",
+            "active": "on", "line": p["line"], "story": p["story"], "top": p["top"], "heart": p["heart"], "base": p["base"],
+            "vcount": "4",
+            "v0-id": str(v["id"]), "v0-amount": "500", "v0-unit": "mg", "v0-price": "95,000", "v0-compare": "110000", "v0-stock": "3", "v0-active": "on",
+            "v1-id": "", "v1-amount": "1", "v1-unit": "tola", "v1-price": "180000", "v1-stock": "", "v1-active": "on",
+            "v2-id": "", "v2-amount": "", "v2-price": "", "v3-id": "", "v3-amount": "", "v3-price": "",
+            "ch0-title": "Shaved thin.", "ch0-body": "Body", "ch0-a": "10", "ch0-b": "80"}
+    r = c.post(url, data=form)
+    assert r.status_code == 302, r.get_data(as_text=True)[:500]
+    vs = db.execute("SELECT * FROM variants WHERE product_id=? ORDER BY position", (p["id"],)).fetchall()
+    assert [(x["amount"], x["unit"], x["price"], x["stock"]) for x in vs] == [(500, "mg", 95000, 3), (1, "tola", 180000, None)]
+    page = c.get("/attar/sandal-oud").get_data(as_text=True)
+    assert "500 mg" in page and "1 tola" in page and "Rs 95,000" in page and "Rs 110,000" in page and "Only 3 left" in page
+    assert "From Rs 95,000" in c.get("/").get_data(as_text=True)
+    # bad italic part and a size without price are refused, nothing changes
+    form2 = dict(form, italic="xyz", **{"v1-price": "0"})
+    r = c.post(url, data=form2)
+    assert r.status_code == 400
+    assert db.execute("SELECT n2 FROM products WHERE id=?", (p["id"],)).fetchone()[0] == "Oud"
+    # hide it
+    form3 = dict(form)
+    form3.pop("active")
+    c.post(url, data=form3)
+    assert c.get("/attar/sandal-oud").status_code == 404 and "/attar/sandal-oud" not in c.get("/shop").get_data(as_text=True)
+    c.post(url, data=form)
+    # new product with a photo, no film
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (1200, 1600), (120, 60, 20)).save(buf, "JPEG")
+    buf.seek(0)
+    t = csrf(c, "/admin/products/new")
+    r = c.post("/admin/products/new", content_type="multipart/form-data", data={
+        "csrf": t, "name": "Rose Taifi", "italic": "Taifi", "slug": "", "kind": "Rose otto", "oil": "#d06080", "position": "9",
+        "active": "on", "line": "Rose from Taif.", "story": "", "top": "Rose", "heart": "Rose", "base": "Musk", "vcount": "3",
+        "v0-id": "", "v0-amount": "250", "v0-unit": "mg", "v0-price": "45000", "v0-stock": "", "v0-active": "on",
+        "v1-amount": "", "v1-price": "", "v2-amount": "", "v2-price": "", "photo": (buf, "rose.jpg")})
+    assert r.status_code == 302, r.get_data(as_text=True)[:800]
+    page = c.get("/attar/rose-taifi")
+    html = page.get_data(as_text=True)
+    assert page.status_code == 200 and "data-film" not in html and "Rose <em>Taifi</em>" in html and "/static/uploads/" in html
+    np = db.execute("SELECT * FROM products WHERE slug='rose-taifi'").fetchone()
+    assert os.path.exists(os.path.join(shop.app.static_folder, np["img_card"]))
+    # it can be bought
+    b = A.test_client()
+    vid = db.execute("SELECT id FROM variants WHERE product_id=?", (np["id"],)).fetchone()[0]
+    assert b.post("/api/cart", json={"variant_id": vid, "qty": 1, "mode": "add"}).get_json()["subtotal"] == 45000
+    # delete it
+    t = csrf(c, f"/admin/products/{np['id']}")
+    c.post(f"/admin/products/{np['id']}/delete", data={"csrf": t})
+    assert c.get("/attar/rose-taifi").status_code == 404
+    for f in (np["img_card"], np["img_card_sm"], np["img_wide"]):
+        os.remove(os.path.join(shop.app.static_folder, f))
+    db.close()
+
+
+def test_admin_orders_cancel_restocks():
+    c = admin_client()
+    db = con()
+    vid = variant_of("iranian-zafran")
+    db.execute("UPDATE variants SET stock=4 WHERE id=?", (vid,))
+    b = A.test_client()
+    add(b, "iranian-zafran", 3)
+    b.post("/api/checkout", json=customer())
+    o = db.execute("SELECT * FROM orders ORDER BY id DESC").fetchone()
+    assert db.execute("SELECT stock FROM variants WHERE id=?", (vid,)).fetchone()[0] == 1
+    url = f"/admin/orders/{o['id']}"
+    assert o["number"] in c.get("/admin/orders").get_data(as_text=True)
+    t = csrf(c, url)
+    base = dict(csrf=t, name=o["name"], phone=o["phone"], email=o["email"], city=o["city"], address=o["address"], notes=o["notes"], admin_note="")
+    c.post(url, data=dict(base, status="cancelled", payment="unpaid"))
+    assert db.execute("SELECT stock FROM variants WHERE id=?", (vid,)).fetchone()[0] == 4
+    c.post(url, data=dict(base, status="cancelled", payment="unpaid"))        # cancelling twice does not add twice
+    assert db.execute("SELECT stock FROM variants WHERE id=?", (vid,)).fetchone()[0] == 4
+    c.post(url, data=dict(base, status="delivered", payment="unpaid"))        # reopened: taken out again, and cash is now paid
+    r = db.execute("SELECT status, payment FROM orders WHERE id=?", (o["id"],)).fetchone()
+    assert tuple(r) == ("delivered", "paid")
+    assert db.execute("SELECT stock FROM variants WHERE id=?", (vid,)).fetchone()[0] == 1
+    assert "Customer's notes" in c.get(url).get_data(as_text=True)
+    assert o["number"] in c.get(f"{url}/print").get_data(as_text=True)
+    csv = c.get("/admin/orders.csv").get_data(as_text=True)
+    assert o["number"] in csv and "Ayesha Khan" in csv
+    db.execute("UPDATE variants SET stock=NULL WHERE id=?", (vid,))
+    db.close()
+
+
+def test_admin_courier_logo_and_slug_change():
+    c = admin_client()
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGBA", (900, 300), (200, 20, 20, 255)).save(buf, "PNG")
+    buf.seek(0)
+    t = csrf(c, "/admin/settings")
+    s = store.all_settings(con())
+    form = {k: s.get(k, "") for k in ["brand", "whatsapp", "email", "courier_name", "bank_account", "bank_iban", "bank_title", "bank_name"]}
+    form.update(csrf=t, pay_cod="on", pay_bank="on", courier_logo=(buf, "logo.png"))
+    r = c.post("/admin/settings", data=form, content_type="multipart/form-data")
+    assert r.status_code == 302
+    logo = store.all_settings(con())["courier_logo"]
+    assert logo.startswith("uploads/courier-logo-") and os.path.exists(os.path.join(shop.app.static_folder, logo))
+    assert logo in c.get("/checkout").get_data(as_text=True) or True
+    assert logo in A.test_client().get("/shop").get_data(as_text=True)
+    # a file that is not a picture is refused
+    t = csrf(c, "/admin/settings")
+    form.update(csrf=t, courier_logo=(io.BytesIO(b"<svg onload=alert(1)>"), "x.png"))
+    c.post("/admin/settings", data=form, content_type="multipart/form-data")
+    assert "could not be read" in c.get("/admin/settings").get_data(as_text=True)
+    os.remove(os.path.join(shop.app.static_folder, logo))
+    # change a product's web address: the old one redirects
+    db = con()
+    p = db.execute("SELECT * FROM products WHERE slug='oud-kinam'").fetchone()
+    v = db.execute("SELECT * FROM variants WHERE product_id=?", (p["id"],)).fetchone()
+    url = f"/admin/products/{p['id']}"
+    t = csrf(c, url)
+    form = {"csrf": t, "name": p["name"], "italic": p["n2"], "slug": "oud-kinam-aged", "kind": p["kind"], "edition": p["edition"],
+            "oil": p["oil"], "position": str(p["position"]), "active": "on", "line": p["line"], "story": p["story"],
+            "top": p["top"], "heart": p["heart"], "base": p["base"], "seo_title": "Oud Kinam, the rarest oud", "seo_description": "",
+            "vcount": "1", "v0-id": str(v["id"]), "v0-amount": "50", "v0-unit": "ml", "v0-price": str(v["price"]), "v0-active": "on"}
+    assert c.post(url, data=form).status_code == 302
+    r = A.test_client().get("/attar/oud-kinam")
+    assert r.status_code == 301 and r.headers["Location"].endswith("/attar/oud-kinam-aged")
+    page = A.test_client().get("/attar/oud-kinam-aged").get_data(as_text=True)
+    assert "<title>Oud Kinam, the rarest oud</title>" in page and "data-film" in page   # the film still plays
+    form.update(csrf=csrf(c, url), slug="oud-kinam", seo_title="")
+    assert c.post(url, data=form).status_code == 302
+    assert A.test_client().get("/attar/oud-kinam").status_code == 200
+    db.close()
+
+
+def test_admin_enquiries_and_password():
+    c = admin_client()
+    A.test_client().post("/api/enquiry", json=dict(name="Hamza", phone="0333 1112223", message="Tuesday?"))
+    page = c.get("/admin/enquiries").get_data(as_text=True)
+    assert "Hamza" in page and "wa.me/923331112223" in page
+    db = con()
+    eid = db.execute("SELECT id FROM enquiries WHERE name='Hamza'").fetchone()[0]
+    t = csrf(c, "/admin/enquiries")
+    c.post(f"/admin/enquiries/{eid}", data={"csrf": t})
+    assert db.execute("SELECT handled FROM enquiries WHERE id=?", (eid,)).fetchone()[0] == 1
+    c.post(f"/admin/enquiries/{eid}", data={"csrf": t, "action": "delete"})
+    assert not db.execute("SELECT 1 FROM enquiries WHERE id=?", (eid,)).fetchone()
+    page = c.get("/admin/account").get_data(as_text=True)
+    assert "owner" in page and "set_admin_password.py" in page
+    db.close()

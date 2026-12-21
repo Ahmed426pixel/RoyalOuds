@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ t('co.title') }} | {{ cfg.BRAND }}{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block bodyclass %}inner checkout-page{% endblock %}
+{% block main %}
+<section class="co">
+  <h1 class="co-title">{{ t('co.title') }}</h1>
+  <form class="co-grid" id="checkout" novalidate data-placing="{{ t('co.placing') }}" data-place="{{ t('co.place') }}">
+    <div class="co-form">
+      <fieldset>
+        <legend class="lbl">{{ t('co.details') }}</legend>
+        <div class="enq-fields">
+          <label class="f wide"><span>{{ t('co.name') }}</span><input name="name" autocomplete="name" required maxlength="120"><em class="err" data-for="name"></em></label>
+          <label class="f"><span>{{ t('co.phone') }}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="40" placeholder="03xx xxxxxxx"><em class="err" data-for="phone"></em></label>
+          <label class="f"><span>{{ t('co.email') }}</span><input name="email" type="email" autocomplete="email" maxlength="160"><em class="err" data-for="email"></em></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend class="lbl">{{ t('co.address_h') }}</legend>
+        <div class="enq-fields">
+          <label class="f wide"><span>{{ t('co.address') }}</span><input name="address" autocomplete="street-address" required maxlength="400"><em class="err" data-for="address"></em></label>
+          <label class="f"><span>{{ t('co.city') }}</span><input name="city" autocomplete="address-level2" required maxlength="80"><em class="err" data-for="city"></em></label>
+          <label class="f"><span>{{ t('co.notes') }}</span><input name="notes" maxlength="600"></label>
+        </div>
+      </fieldset>
+      <fieldset class="co-deliver">
+        <legend class="lbl">{{ t('co.courier') }}</legend>
+        {% with courier_big=True %}{% include "_courier.html" %}{% endwith %}
+        <p class="co-deliver-note">{{ t('co.courier_note') }}</p>
+      </fieldset>
+      <fieldset>
+        <legend class="lbl">{{ t('co.pay_h') }}</legend>
+        <div class="pay-list">
+          {% for m in pay_methods %}
+          {% set blocked = (m == 'cod' and cod_blocked) %}
+          <label class="pay pay-m-{{ m }}{% if blocked %} off{% endif %}">
+            <input type="radio" name="method" value="{{ m }}" {% if blocked %}disabled{% elif m == default_method %}checked{% endif %}>
+            <span class="pay-in">
+              <b>{{ t('co.' ~ m) }}</b>
+              <em>{% if blocked %}{{ t('co.cod_limit', amount=cod_max) }}{% else %}{{ t('co.' ~ m ~ '_note') }}{% endif %}</em>
+              {% if m == 'bank' %}
+              <span class="pay-bank">
+                {% if s.bank_title %}<span><small>Account title</small>{{ s.bank_title }}</span>{% endif %}
+                {% if s.bank_name %}<span><small>Bank</small>{{ s.bank_name }}</span>{% endif %}
+                {% if s.bank_account %}<span><small>Account number</small>{{ s.bank_account }}</span>{% endif %}
+                {% if s.bank_iban %}<span><small>IBAN</small>{{ s.bank_iban }}</span>{% endif %}
+                <span class="pay-bank-wa"><small>Payment screenshot on WhatsApp</small>{{ wa_local() }}</span>
+              </span>
+              {% endif %}
+            </span>
+            <i class="pay-dot" aria-hidden="true"></i>
+          </label>
+          {% else %}
+          <p class="err">Online ordering is paused. Please message us on WhatsApp.</p>
+          {% endfor %}
+        </div>
+        <em class="err" data-for="method"></em>
+      </fieldset>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    </div>
+
+    <aside class="co-sum">
+      <p class="lbl">{{ t('co.summary') }}</p>
+      <ul class="co-lines">
+        {% for x in bag.lines %}
+        <li style="--oil:{{ x.oil }}">
+          <img src="{{ x.img }}" alt="{{ x.name }}" width="96" height="128">
+          <div><b>{{ x.name }}</b><span class="lbl">{{ x.size }} &times; {{ x.qty }}</span></div>
+          <span class="co-amt">{{ x.line_str }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <dl class="sums">
+        <div><dt>{{ t('bag.subtotal') }}</dt><dd>{{ bag.subtotal_str }}</dd></div>
+        <div><dt>{{ t('bag.delivery') }}</dt><dd>{{ bag.delivery_str }}</dd></div>
+        <div class="sum-total"><dt>{{ t('bag.total') }}</dt><dd>{{ bag.total_str }}</dd></div>
+      </dl>
+      {% if bag.free_note %}<p class="bag-free lbl">{{ bag.free_note }}</p>{% endif %}
+      <button class="btn btn-wide" type="submit"{% if not pay_methods %} disabled{% endif %}><span>{{ t('co.place') }}</span>{% include "_arrow.html" %}</button>
+      <p class="co-status" role="status" aria-live="polite"></p>
+      <p class="co-agree">{{ t('co.agree') }} <a href="{{ url_for('terms') }}">{{ s.get('page.terms.title') or 'Terms of sale' }}</a></p>
+    </aside>
+  </form>
+</section>
+{% endblock %}

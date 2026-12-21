@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% block title %}Site text{% endblock %}
+{% block main %}
+<div class="top"><div><h1>Site text</h1><p class="sub">Every heading, button and sentence on the site. Change any box and save. Empty a box to bring back the original wording.<br>Put <code>*stars*</code> around words to set them in gold italic where it says so. Words in <code>{curly}</code> brackets are filled in for you.</p></div></div>
+<nav class="jump">{% for g, items in groups %}<a href="#g{{ loop.index }}">{{ g }}</a>{% endfor %}</nav>
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% for g, items in groups %}
+  <section class="card group" id="g{{ loop.index }}">
+    <h2>{{ g }}</h2>
+    {% for k, lbl, d, kind in items %}
+    {% set v = cur.get(k) or d %}
+    <div class="textrow{{ ' changed' if cur.get(k) }}">
+      <label class="k" for="f-{{ k }}">{{ lbl }}{% if kind == 'rich' %}<small>*stars* = gold italic</small>{% endif %}</label>
+      {% if kind == 'text' %}<textarea id="f-{{ k }}" name="{{ k }}" rows="{{ 3 if d|length > 120 else 2 }}">{{ v }}</textarea>
+      {% else %}<input id="f-{{ k }}" name="{{ k }}" value="{{ v }}">{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <div class="savebar"><button class="btn" type="submit">Save all text</button><span class="hint">A dot before a label means it has been changed from the original.</span></div>
+</form>
+{% endblock %}

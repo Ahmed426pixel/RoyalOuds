@@ -1,0 +1,11 @@
+<section class="viewing" id="viewing" aria-label="{{ t('viewing.label') }}">
+  {% if a.img_wide %}<div class="viewing-bg" aria-hidden="true"><img src="{{ img(a.img_wide) }}" alt="" loading="lazy" decoding="async"></div>{% endif %}
+  <div class="viewing-grid">
+    <div class="viewing-say">
+      <p class="lbl" data-depth>{{ t('viewing.label') }}</p>
+      <h2 class="h2" data-depth>{{ heading }}</h2>
+      <p class="lede" data-depth>{{ text }}</p>
+    </div>
+    {% with selected = a.slug %}{% include "_enquiry.html" %}{% endwith %}
+  </div>
+</section>

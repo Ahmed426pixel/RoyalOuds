@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en-PK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}{{ t('seo.home_title') }}{% endblock %}</title>
+<meta name="description" content="{% block desc %}{{ t('meta.description') }}{% endblock %}">
+{% if s.seo_keywords %}<meta name="keywords" content="{{ s.seo_keywords }}">
+{% endif %}
+<meta name="robots" content="{% block robots %}index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1{% endblock %}">
+<link rel="canonical" href="{% block canonical %}{{ canonical }}{% endblock %}">
+<meta property="og:site_name" content="{{ cfg.BRAND }}">
+<meta property="og:locale" content="en_PK">
+<meta property="og:type" content="{% block og_type %}website{% endblock %}">
+<meta property="og:title" content="{{ self.title()|trim }}">
+<meta property="og:description" content="{{ self.desc()|trim }}">
+<meta property="og:url" content="{{ self.canonical()|trim }}">
+{% set og_img = og_image if og_image is defined else (abs_url(img(attars[0].img_wide)) if attars else "") %}
+{% if og_img %}<meta property="og:image" content="{{ og_img }}">
+<meta property="og:image:alt" content="{{ og_alt if og_alt is defined else cfg.BRAND ~ ': oud oil and attar' }}">
+<meta name="twitter:image" content="{{ og_img }}">
+{% endif %}
+{% block og_extra %}{% endblock %}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ self.title()|trim }}">
+<meta name="twitter:description" content="{{ self.desc()|trim }}">
+<meta name="geo.region" content="PK">
+<meta name="geo.placename" content="Pakistan">
+{% if s.google_verification %}<meta name="google-site-verification" content="{{ s.google_verification }}">
+{% endif %}
+{% if s.bing_verification %}<meta name="msvalidate.01" content="{{ s.bing_verification }}">
+{% endif %}
+<meta name="theme-color" content="#0b0806">
+<link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
+<link rel="icon" href="{{ url_for('static', filename='img/favicon-48.png') }}" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+<link rel="manifest" href="{{ url_for('manifest') }}">
+<link rel="preload" href="{{ url_for('static', filename='fonts/bodoni.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ url_for('static', filename='fonts/bodoni-italic.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ url_for('static', filename='fonts/outfit.woff2') }}" as="font" type="font/woff2" crossorigin>
+{% block preload %}{% endblock %}
+<link rel="stylesheet" href="{{ asset('css/site.css') }}">
+<link rel="stylesheet" href="{{ asset('css/shop.css') }}">
+<script nonce="{{ csp_nonce() }}">
+(function(){
+  var h=document.documentElement;h.classList.add('js');
+  /* phones and laptops with little memory or few cores get the lighter version of every effect */
+  var n=navigator,c=n.hardwareConcurrency||8,m=n.deviceMemory||8,low=c<=2||m<=2||(c<=4&&m<=4&&/Android/i.test(n.userAgent))||(n.connection&&n.connection.saveData);
+  if(low)h.classList.add('lite');
+  try{if(sessionStorage.getItem('zveil')){h.classList.add('veiled');sessionStorage.removeItem('zveil')}}catch(e){}
+})();
+</script>
+<noscript><style>.loader,.veil{display:none}[data-depth],.rv{opacity:1!important;transform:none!important}</style></noscript>
+{{ org_ld()|jsonld }}
+{% block ld %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+<div class="veil" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="{{ url_for('home') }}" aria-label="{{ cfg.BRAND }}, home">{{ cfg.BRAND|brandmark }}</a>
+  <nav class="nav-links" aria-label="Primary">
+    <a href="{{ url_for('home') }}#house">{{ t('nav.film') }}</a>
+    <a href="{{ url_for('home') }}#collection">{{ t('nav.collection') }}</a>
+    <a href="{{ url_for('shop') }}">{{ t('nav.shop') }}</a>
+    <a href="{{ url_for('home') }}#craft">{{ t('nav.craft') }}</a>
+  </nav>
+  <div class="nav-end">
+    <a class="nav-cta" href="{{ url_for('home') }}#viewing">{{ t('nav.cta') }}</a>
+    <a class="bag-btn" href="{{ url_for('checkout') }}" data-bag-open aria-label="{{ t('nav.bag') }}"><span>{{ t('nav.bag') }}</span><b class="bag-n" data-bag-count{% if not bag_count %} hidden{% endif %}>{{ bag_count }}</b></a>
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="menu"><span>Menu</span><i aria-hidden="true"></i></button>
+  </div>
+</header>
+
+<div class="menu" id="menu" aria-label="Menu" aria-hidden="true">
+  <div class="menu-in">
+    <ul class="menu-list">
+      {% for p in attars %}<li style="--i:{{ loop.index0 }};--oil:{{ p.oil }}"><a href="{{ url_for('attar', slug=p.slug) }}"><img src="{{ img(p.img_card_sm) }}" alt="{{ p.name }}, {{ p.kind }}" loading="lazy" decoding="async" width="480" height="640"><span class="lbl">Nº {{ p.no|no2 }}</span><b>{{ p|nm }}</b></a></li>{% endfor %}
+    </ul>
+    <nav class="menu-main" aria-label="Menu">
+      <a href="{{ url_for('home') }}#house">{{ t('menu.film') }}</a>
+      <a href="{{ url_for('home') }}#collection">{{ t('menu.collection') }}</a>
+      <a href="{{ url_for('shop') }}">{{ t('menu.shop') }}</a>
+      <a href="{{ url_for('home') }}#craft">{{ t('menu.craft') }}</a>
+      <a href="{{ url_for('home') }}#viewing">{{ t('menu.viewing') }}</a>
+    </nav>
+    <div class="menu-small lbl"><a href="{{ wa() }}" rel="noopener">{{ t('menu.whatsapp') }} {{ wa_local() }}</a><a href="mailto:{{ cfg.EMAIL }}">{{ cfg.EMAIL }}</a></div>
+  </div>
+</div>
+
+<main id="main">{% block main %}{% endblock %}</main>
+
+<footer class="foot">
+  <div class="foot-top">
+    <p class="foot-say" data-depth>{{ tr('foot.say') }}</p>
+    <div class="foot-cols">
+      <ul>
+        <li class="lbl">{{ t('foot.products') }}</li>
+        {% for p in attars %}<li><a href="{{ url_for('attar', slug=p.slug) }}" style="--oil:{{ p.oil }}"><i class="dot"></i>{{ p.name }}</a></li>{% endfor %}
+      </ul>
+      <ul>
+        <li class="lbl">{{ t('foot.contact') }}</li>
+        <li><a href="{{ wa() }}" rel="noopener">WhatsApp <span class="nw">{{ wa_local() }}</span></a></li>
+        {% if cfg.PHONE %}<li><a href="tel:{{ cfg.PHONE|replace(' ', '') }}">{{ cfg.PHONE }}</a></li>{% endif %}
+        <li><a href="mailto:{{ cfg.EMAIL }}">{{ cfg.EMAIL }}</a></li>
+        {% if cfg.ADDRESS %}<li>{{ cfg.ADDRESS }}</li>{% endif %}
+        {% set c = courier() %}{% if c.name %}<li class="foot-courier">{% if c.logo %}<img src="{{ c.logo }}" alt="{{ c.name }}" height="22" loading="lazy">{% endif %}<span>{{ t('buy.courier') }} {{ c.name }}</span></li>{% endif %}
+        {% for k, label in (("instagram", "Instagram"), ("facebook", "Facebook"), ("tiktok", "TikTok"), ("youtube", "YouTube")) %}{% if s.get(k) %}<li><a href="{{ s.get(k) }}" rel="noopener me" target="_blank">{{ label }}</a></li>{% endif %}{% endfor %}
+      </ul>
+      <ul>
+        <li class="lbl">{{ t('foot.small') }}</li>
+        <li><a href="{{ url_for('shop') }}">{{ t('nav.shop') }}</a></li>
+        <li><a href="{{ url_for('delivery') }}">{{ s.get('page.delivery.title') or 'Delivery and returns' }}</a></li>
+        <li><a href="{{ url_for('terms') }}">{{ s.get('page.terms.title') or 'Terms of sale' }}</a></li>
+        <li><a href="{{ url_for('privacy') }}">{{ s.get('page.privacy.title') or 'Privacy policy' }}</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot-mark" aria-hidden="true">{{ cfg.BRAND|brandmark }}</div>
+  <p class="foot-fine lbl"><span>{{ t('foot.copyright') }}</span><span>{{ t('foot.fine') }}</span></p>
+</footer>
+
+{% include "_bag.html" %}
+
+<a class="wa-float" href="{{ wa(t('menu.support_msg')) }}" rel="noopener" aria-label="{{ t('menu.support') }}: {{ wa_local() }}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"/><path d="M8.8 8.6c.2-.5.5-.5.8-.5h.5c.2 0 .4 0 .6.5l.7 1.6c.1.2.1.4 0 .6l-.5.6c-.1.2-.2.3 0 .6.4.7 1.6 2 3 2.5.3.1.4 0 .6-.1l.6-.7c.2-.2.4-.2.6-.1l1.6.8c.2.1.4.2.4.4 0 .3 0 1-.4 1.4-.4.5-1.3.9-2.2.8-2.5-.3-5.6-3-6.1-5.4-.2-.9 0-1.6.2-2Z"/></svg>
+  <span>{{ t('menu.support') }}</span>
+</a>
+
+<script src="{{ asset('vendor/lenis.min.js') }}" defer></script>
+<script src="{{ asset('js/fx.js') }}" defer></script>
+<script src="{{ asset('js/shop.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

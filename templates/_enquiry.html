@@ -1,0 +1,20 @@
+<form class="enq" id="enquiry" novalidate data-thanks="{{ t('form.thanks') }}" data-sending="{{ t('form.sending') }}">
+  <div class="enq-fields">
+    <label class="f"><span>{{ t('form.name') }}</span><input name="name" autocomplete="name" required><em class="err" data-for="name"></em></label>
+    <label class="f"><span>{{ t('form.phone') }}</span><input name="phone" inputmode="tel" autocomplete="tel" required><em class="err" data-for="phone"></em></label>
+    <label class="f"><span>{{ t('form.email') }}</span><input name="email" type="email" autocomplete="email"><em class="err" data-for="email"></em></label>
+    <label class="f"><span>{{ t('form.attar') }}</span>
+      <select name="attar">
+        <option value="">{{ t('form.any') }}</option>
+        {% for x in attars %}<option value="{{ x.slug }}" {% if selected == x.slug %}selected{% endif %}>{{ x.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="f wide"><span>{{ t('form.message') }}</span><textarea name="message" rows="3"></textarea></label>
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  </div>
+  <div class="enq-actions">
+    <button class="btn" type="submit"><span>{{ t('form.submit') }}</span>{% include "_arrow.html" %}</button>
+    <a class="plain" href="{{ wa() }}">{{ t('form.or_whatsapp') }}</a>
+  </div>
+  <p class="enq-status" role="status" aria-live="polite"></p>
+</form>

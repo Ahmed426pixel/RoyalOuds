@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% set og_image = abs_url(img(a.img_card)) %}
+{% set og_alt = a.name ~ ", " ~ a.kind %}
+{% block title %}{{ a.seo_title or t('seo.product_title', name=a.name, size=a.size, kind=a.kind) }}{% endblock %}
+{% block desc %}{{ a.seo_description or t('seo.product_desc', name=a.name, line=a.line, size=a.size, kind=a.kind, price=((t('pdp.from') ~ ' ') if a.multi_price else '') ~ (a.price|money)) }}{% endblock %}
+{% block og_type %}product{% endblock %}
+{% block og_extra %}<meta property="product:price:amount" content="{{ a.price }}">
+<meta property="product:price:currency" content="PKR">
+<meta property="product:availability" content="{{ 'out of stock' if a.sold_out else 'in stock' }}">
+<meta property="product:brand" content="{{ cfg.BRAND }}">
+{% endblock %}
+{% block ld %}{{ ld|jsonld }}{% endblock %}
+{% block bodyclass %}pdp{% if not film %} pdp-still{% endif %}{% endblock %}
+{% block preload %}{% if film %}<link rel="preload" href="{{ film.base }}/d-001.jpg" as="image" media="(min-aspect-ratio: 17/20)"><link rel="preload" href="{{ film.base }}/p-001.jpg" as="image" media="(max-aspect-ratio: 17/20)">{% endif %}{% endblock %}
+{% block main %}
+{% if film %}
+<div class="loader" id="loader" aria-hidden="true" style="--oil:{{ a.oil }}">
+  <div class="ld-flacon"><i class="ld-cap"></i><i class="ld-glass"><s id="ldFill"></s></i></div>
+  <p class="ld-word">{{ a.name }}</p>
+  <p class="lbl ld-pc"><span id="ldPc">0</span></p>
+</div>
+
+<section class="film film-pdp{% if a.upright %} upright{% endif %}" id="film" aria-label="{{ a.name }}" style="--oil:{{ a.oil }}"
+  data-film data-mode="pdp" data-base="{{ film.base }}" data-n="{{ film.n }}" data-pn="{{ film.pn }}" data-ar="{{ film.ar }}" data-end=".8">
+  <div class="stage">
+    <div class="space"><div class="plane"><canvas></canvas><i class="glare"></i></div></div>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="caps">
+      <div class="cap cap-intro" data-a="1" data-b="8">
+        <p class="lbl">Nº {{ a.no|no2 }} <i class="sep"></i> {{ a.kind }}</p>
+        <h1 class="hero-title pdp-title">{{ a|nm }}</h1>
+      </div>
+      {% for c in a.chapters %}
+      <div class="cap cap-ch{% if loop.index is even %} right{% endif %}" data-a="{{ c.a }}" data-b="{{ c.b }}">
+        <span class="lbl">{{ ['I', 'II', 'III'][loop.index0] }}</span>
+        <h2>{{ c.title }}</h2>
+        <p>{{ c.body }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="land">
+      <p class="lbl">Nº {{ a.no|no2 }} <i class="sep"></i> {{ a.kind }}</p>
+      <h2 class="land-name">{{ a|nm }}</h2>
+      <p class="land-line">{{ a.line }}</p>
+      <dl class="land-facts">
+        <div><dt class="lbl">{{ t('pdp.size') }}</dt><dd>{{ (a.variants|first).label if a.variants|length == 1 else t('pdp.sizes', n=a.variants|length) }}</dd></div>
+        {% if a.edition %}<div><dt class="lbl">{{ t('pdp.edition') }}</dt><dd>{{ t('pdp.flacons', n=a.edition) }}</dd></div>{% endif %}
+        <div><dt class="lbl">{{ t('pdp.price') }}</dt><dd>{% if a.multi_price %}{{ t('pdp.from') }} {% endif %}{{ a.price|money }}</dd></div>
+      </dl>
+      <dl class="land-notes">
+        <div><dt class="lbl">{{ t('pdp.opens') }}</dt><dd>{{ a.top }}</dd></div>
+        <div><dt class="lbl">{{ t('pdp.heart') }}</dt><dd>{{ a.heart }}</dd></div>
+        <div><dt class="lbl">{{ t('pdp.stays') }}</dt><dd>{{ a.base }}</dd></div>
+      </dl>
+      <p class="land-acts">
+        <a class="btn" href="#buy"><span>{{ t('buy.sold_out') if a.sold_out else t('pdp.buy_btn') }}</span>{% include "_arrow.html" %}</a>
+        <a class="plain" href="{{ wa(t('pdp.whatsapp_msg', name=a.name)) }}">{{ t('pdp.ask_whatsapp') }}</a>
+      </p>
+    </div>
+    <div class="fcount lbl" aria-hidden="true"><b>001</b><i><s></s></i><span>240</span></div>
+    <a class="back lbl" href="{{ url_for('home') }}#collection"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg><span>{{ t('pdp.back') }}</span></a>
+    <p class="hint lbl" aria-hidden="true"><i></i><span class="h-fine">{{ t('common.hint_fine') }}</span><span class="h-touch">{{ t('common.hint_touch') }}</span></p>
+  </div>
+</section>
+{% endif %}
+
+<section class="order-sec{% if not film %} first{% endif %}" id="buy" aria-label="{{ t('buy.label') }}: {{ a.name }}" style="--oil:{{ a.oil }}">
+  <figure class="order-pic"{% if film %} data-depth{% endif %}>
+    <img src="{{ img(a.img_card) }}" alt="{{ a.name }}, {{ a.kind }}{% if a.size %} ({{ a.size }}){% endif %}, by {{ cfg.BRAND }}" width="900" height="1200" decoding="async"{% if film %} loading="lazy"{% endif %}>
+  </figure>
+  <div class="order-say">
+    <p class="lbl">{% if film %}{{ t('buy.label') }}{% else %}Nº {{ a.no|no2 }}{% endif %} <i class="sep"></i> {{ a.kind }}</p>
+    {% if film %}<h2 class="order-name">{{ a|nm }}</h2>{% else %}<h1 class="order-name">{{ a|nm }}</h1>{% endif %}
+    <p class="order-line">{{ a.line }}</p>
+    {% if a.edition %}<p class="lbl order-ed">{{ t('common.edition_of', n=a.edition) }}</p>{% endif %}
+    {% with p=a, compact=False %}{% include "_buy.html" %}{% endwith %}
+    <p class="order-note">{{ t('buy.note') }}</p>
+    {% include "_courier.html" %}
+    <p class="order-wa"><a class="plain" href="{{ wa(t('pdp.whatsapp_msg', name=a.name)) }}" rel="noopener">{{ t('pdp.ask_whatsapp') }}</a></p>
+  </div>
+</section>
+
+{% if a.story or a.top or a.heart or a.base %}
+<section class="story" aria-label="{{ a.name }}" style="--oil:{{ a.oil }}">
+  <p class="lbl" data-depth>{{ t('pdp.oil_label') }}</p>
+  {% if a.story %}<p class="big" data-split>{{ a.story }}</p>{% endif %}
+  <ul class="notes">
+    <li data-depth style="--k:0"><span class="lbl">{{ t('pdp.opens') }}</span><b>{{ a.top }}</b></li>
+    <li data-depth style="--k:1"><span class="lbl">{{ t('pdp.heart') }}</span><b>{{ a.heart }}</b></li>
+    <li data-depth style="--k:2"><span class="lbl">{{ t('pdp.stays') }}</span><b>{{ a.base }}</b></li>
+  </ul>
+</section>
+{% endif %}
+
+{% if nxt.slug != a.slug %}
+<section class="next" aria-label="{{ t('pdp.next') }}">
+  <a class="next-card" href="{{ url_for('attar', slug=nxt.slug) }}" style="--oil:{{ nxt.oil }}" data-depth>
+    <span class="next-img"><img src="{{ img(nxt.img_wide) }}" alt="{{ nxt.name }}" loading="lazy" decoding="async"></span>
+    <span class="next-say">
+      <span class="lbl">{{ t('pdp.next') }} <i class="sep"></i> Nº {{ nxt.no|no2 }}</span>
+      <b>{{ nxt|nm }}</b>
+      <span class="next-go lbl">{{ t('common.scroll_film') if nxt.film else t('shop.details') }} {% include "_arrow.html" %}</span>
+    </span>
+  </a>
+  <ul class="strip">
+    {% for p in attars %}<li style="--oil:{{ p.oil }}"{% if p.slug == a.slug %} class="here"{% endif %} data-depth><a href="{{ url_for('attar', slug=p.slug) }}"{% if p.slug == a.slug %} aria-current="page"{% endif %}><img src="{{ img(p.img_card_sm) }}" alt="{{ p.name }}" width="480" height="640" loading="lazy" decoding="async"><span>{{ p|nm }}</span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% with heading=t('pdp.viewing_title', name=a.name), text=t('pdp.viewing_text') %}{% include "_viewing.html" %}{% endwith %}
+{% endblock %}
+{% block scripts %}
+{% if film %}<script src="{{ asset('js/film.js') }}" defer></script>{% endif %}
+<script src="{{ asset('js/site.js') }}" defer></script>
+{% endblock %}

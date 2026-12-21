@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% block title %}Orders{% endblock %}
+{% block main %}
+<div class="top"><div><h1>Orders</h1><p class="sub">{{ total }} order{{ '' if total == 1 else 's' }}</p></div>
+  <a class="btn light" href="{{ url_for('admin.orders_csv') }}">Download (Excel/CSV)</a></div>
+<form class="filters" method="get">
+  <input name="q" value="{{ f.q }}" placeholder="Order number, name, phone or city">
+  <select name="status" data-autosubmit><option value="">Any status</option>{% for k, v in ORDER_STATUSES %}<option value="{{ k }}" {{ 'selected' if f.status == k }}>{{ v }}</option>{% endfor %}</select>
+  <select name="payment" data-autosubmit><option value="">Any payment</option>{% for k, v in PAYMENT_STATUSES %}<option value="{{ k }}" {{ 'selected' if f.payment == k }}>{{ v }}</option>{% endfor %}</select>
+  <button class="btn light" type="submit">Search</button>
+  {% if f.q or f.status or f.payment %}<a href="{{ url_for('admin.orders') }}">Clear</a>{% endif %}
+</form>
+<div class="card">
+  {% if rows %}
+  <div class="tablewrap"><table>{% include "admin/_othead.html" %}{% for o in rows %}{% include "admin/_orow.html" %}{% endfor %}</table></div>
+  {% else %}<p class="hint">No orders match.</p>{% endif %}
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}<a class="btn light small" href="{{ url_for('admin.orders', page=page-1, **f) }}">← Newer</a>{% endif %}
+    <span class="hint">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn light small" href="{{ url_for('admin.orders', page=page+1, **f) }}">Older →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

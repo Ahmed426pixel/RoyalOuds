@@ -1,0 +1,104 @@
+{% extends "admin/base.html" %}
+{% block title %}Settings{% endblock %}
+{% block main %}
+<div class="top"><div><h1>Settings</h1><p class="sub">Contact details, WhatsApp, delivery, payments, Google and e-mail alerts.</p></div></div>
+<nav class="jump"><a href="#store">Store and contact</a><a href="#delivery">Delivery</a><a href="#pay">Ways to pay</a><a href="#bank">Bank account</a><a href="#seo">Google and social</a><a href="#mail">E-mail alerts</a></nav>
+
+<form method="post" id="settings" autocomplete="off" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+
+  <section class="card group" id="store">
+    <h2>Store and contact</h2>
+    <div class="grid2">
+      <label class="fld">Store name<input name="brand" value="{{ s.brand }}" maxlength="80"></label>
+      <label class="fld">Tagline <span class="hint">browser tab and packing slip</span><input name="tagline" value="{{ s.tagline }}" maxlength="160"></label>
+      <label class="fld">WhatsApp number <span class="hint">for support and payment screenshots, e.g. 0327 9619800</span><input name="whatsapp" value="{{ s.whatsapp }}" inputmode="tel" maxlength="30"></label>
+      <label class="fld">E-mail shown on the site<input name="email" type="email" value="{{ s.email }}" maxlength="160"></label>
+      <label class="fld">Phone shown on the site (optional)<input name="phone" value="{{ s.phone }}" maxlength="40"></label>
+      <label class="fld">Address line in the footer (optional)<input name="address" value="{{ s.address }}" maxlength="200"></label>
+      <label class="fld">Website address <span class="hint">e.g. https://royalouds.pk, once you buy the domain. Used by Google, the sitemap and e-mail links.</span><input name="site_url" value="{{ s.site_url }}" placeholder="https://" maxlength="200"></label>
+      <label class="fld">Currency sign<input name="currency" value="{{ s.currency }}" maxlength="10"></label>
+      <label class="fld">Order number prefix <span class="hint">letters, e.g. RO gives RO-261206-4821</span><input name="order_prefix" value="{{ s.order_prefix }}" maxlength="6"></label>
+    </div>
+  </section>
+
+  <section class="card group" id="delivery">
+    <h2>Delivery</h2>
+    <div class="grid2">
+      <label class="fld">Delivery company <span class="hint">shown at checkout, in the bag and on every order</span><input name="courier_name" value="{{ s.courier_name }}" maxlength="60" placeholder="Daewoo Fastex"></label>
+      <div class="fld">Delivery company logo <span class="hint">PNG with a clear background works best. JPG, PNG or WebP.</span>
+        {% set cl = courier().logo %}
+        {% if cl %}<img class="logo-prev" src="{{ cl }}" alt="{{ s.courier_name }} logo">{% if not s.courier_logo %}<span class="hint">from static/img/daewoo-fastex-logo; uploading one here replaces it</span>{% endif %}{% endif %}
+        <input type="file" name="courier_logo" accept="image/png,image/jpeg,image/webp">
+        {% if s.courier_logo %}<label class="check"><input type="checkbox" name="clear_courier_logo"> Remove the logo (the name is shown instead)</label>{% endif %}
+      </div>
+      <label class="fld">Delivery charge ({{ s.currency }}) <span class="hint">0 = free delivery</span><input name="delivery_fee" value="{{ s.delivery_fee }}" inputmode="numeric"></label>
+      <label class="fld">Free delivery on orders over ({{ s.currency }}) <span class="hint">0 = no free-delivery threshold</span><input name="free_over" value="{{ s.free_over }}" inputmode="numeric"></label>
+    </div>
+  </section>
+
+  <section class="card group" id="pay">
+    <h2>Ways to pay</h2>
+    <p class="hint" style="margin-bottom:12px">Two ways: cash on delivery, and bank transfer (the customer sends the payment screenshot to your WhatsApp number above).</p>
+    <div style="display:grid;gap:12px">
+      <label class="check"><input type="checkbox" name="pay_cod" {{ 'checked' if s.pay_cod == '1' }}> <span><b>Cash on delivery</b> ({{ s.courier_name or 'the courier' }} collects the cash)</span></label>
+      <label class="fld" style="margin-left:28px;max-width:360px">Cash on delivery only up to ({{ s.currency }}) <span class="hint">0 = no limit. Above this, customers must pay by bank transfer.</span><input name="cod_max" value="{{ s.cod_max }}" inputmode="numeric"></label>
+      <label class="check"><input type="checkbox" name="pay_bank" {{ 'checked' if s.pay_bank == '1' }}> <span><b>Bank transfer</b>, with the screenshot sent on WhatsApp</span></label>
+    </div>
+  </section>
+
+  <section class="card group" id="bank">
+    <h2>Bank account for transfers</h2>
+    <p class="hint" style="margin-bottom:12px">Shown to customers who choose bank transfer: at checkout, after they order, and in their e-mail.</p>
+    <div class="grid2">
+      <label class="fld">Account title<input name="bank_title" value="{{ s.bank_title }}" maxlength="120"></label>
+      <label class="fld">Bank<input name="bank_name" value="{{ s.bank_name }}" maxlength="80"></label>
+      <label class="fld">Account number<input name="bank_account" value="{{ s.bank_account }}" maxlength="40" spellcheck="false"></label>
+      <label class="fld">IBAN<input name="bank_iban" value="{{ s.bank_iban }}" maxlength="40" spellcheck="false"></label>
+    </div>
+  </section>
+
+  <section class="card group" id="seo">
+    <h2>Google and social media</h2>
+    <div class="note" style="margin-bottom:16px">
+      <b>To show up on Google:</b>
+      <ol style="margin:8px 0 0 18px;padding:0">
+        <li>Fill in your website address above, once you have bought your domain.</li>
+        <li>Open <a href="https://search.google.com/search-console" target="_blank" rel="noopener">Google Search Console</a>, add your website, choose the <b>HTML tag</b> method and paste the tag (or just its code) below. Save, then press <b>Verify</b> in Search Console.</li>
+        <li>In Search Console, open <b>Sitemaps</b> and add <code>sitemap.xml</code>. Your sitemap: <a href="{{ url_for('sitemap') }}" target="_blank">{{ url_for('sitemap', _external=True) }}</a></li>
+        <li>Do the same in <a href="https://www.bing.com/webmasters" target="_blank" rel="noopener">Bing Webmaster Tools</a> (Bing also feeds other search engines).</li>
+      </ol>
+      Titles and descriptions for each page are under <a href="{{ url_for('admin.text') }}#g2">Site text → Google and search engines</a>, and each product has its own under Products.
+    </div>
+    <div class="grid2">
+      <label class="fld span2">Search words (keywords) <span class="hint">separate with commas. Google mostly reads your page text; other search engines also read these.</span><textarea name="seo_keywords" rows="4" maxlength="1000">{{ s.seo_keywords }}</textarea></label>
+      <label class="fld">Google verification <span class="hint">paste the &lt;meta&gt; tag or its code</span><input name="google_verification" value="{{ s.google_verification }}" maxlength="300" spellcheck="false"></label>
+      <label class="fld">Bing verification <span class="hint">paste the &lt;meta&gt; tag or its code</span><input name="bing_verification" value="{{ s.bing_verification }}" maxlength="300" spellcheck="false"></label>
+      <label class="fld">Instagram page <span class="hint">full link, https://instagram.com/...</span><input name="instagram" value="{{ s.instagram }}" maxlength="200" placeholder="https://"></label>
+      <label class="fld">Facebook page<input name="facebook" value="{{ s.facebook }}" maxlength="200" placeholder="https://"></label>
+      <label class="fld">TikTok<input name="tiktok" value="{{ s.tiktok }}" maxlength="200" placeholder="https://"></label>
+      <label class="fld">YouTube<input name="youtube" value="{{ s.youtube }}" maxlength="200" placeholder="https://"></label>
+    </div>
+  </section>
+
+  <section class="card group" id="mail">
+    <h2>E-mail alerts</h2>
+    <p class="hint" style="margin-bottom:12px">Optional. With an e-mail account filled in, you get an e-mail for every order and viewing request, and customers who gave their e-mail get a receipt. For Gmail: host <code>smtp.gmail.com</code>, port <code>587</code>, your Gmail address, and an <b>app password</b> (Google Account → Security → App passwords), not your normal password.</p>
+    <div class="grid2">
+      <label class="fld">Send alerts to <span class="hint">empty = the e-mail above</span><input name="notify_email" type="email" value="{{ s.notify_email }}" maxlength="160"></label>
+      <label class="fld">Send from <span class="hint">empty = the login below</span><input name="smtp_from" type="email" value="{{ s.smtp_from }}" maxlength="160"></label>
+      <label class="fld">Mail server (SMTP host)<input name="smtp_host" value="{{ s.smtp_host }}" placeholder="smtp.gmail.com" maxlength="160"></label>
+      <label class="fld">Port<input name="smtp_port" value="{{ s.smtp_port }}" inputmode="numeric" maxlength="6"></label>
+      <label class="fld">Login<input name="smtp_user" value="{{ s.smtp_user }}" maxlength="160" autocomplete="off"></label>
+      <label class="fld">Password <span class="hint">{{ 'saved. Leave empty to keep it.' if s.smtp_password else '' }}</span><input name="smtp_password" type="password" value="" placeholder="{{ '••••••••••••' if s.smtp_password }}" maxlength="200" autocomplete="new-password"></label>
+      <label class="check"><input type="checkbox" name="smtp_ssl" {{ 'checked' if s.smtp_ssl == '1' }}> Use SSL (port 465)</label>
+      <label class="check"><input type="checkbox" name="email_customers" {{ 'checked' if s.email_customers == '1' }}> E-mail customers a receipt</label>
+      {% if s.smtp_password %}<label class="check"><input type="checkbox" name="clear_smtp_password"> Forget the saved password</label>{% endif %}
+      <div class="span2"><button class="btn light" type="submit" form="testMail">Send me a test e-mail</button> <span class="hint">Save first.</span></div>
+    </div>
+  </section>
+
+  <div class="savebar"><button class="btn" type="submit">Save settings</button></div>
+</form>
+<form id="testMail" method="post" action="{{ url_for('admin.test_email') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"></form>
+{% endblock %}

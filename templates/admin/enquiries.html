@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block title %}Viewing requests{% endblock %}
+{% block main %}
+<div class="top"><div><h1>Viewing requests</h1><p class="sub">From the "Private viewing" form. Mark each one done when you have contacted them.</p></div></div>
+<div class="card">
+  {% if rows %}
+  <div class="tablewrap"><table>
+    <tr><th>When</th><th>Who</th><th class="hide-sm">Attar</th><th>Message</th><th></th></tr>
+    {% for r in rows %}
+    <tr style="{{ 'opacity:.5' if r.handled }}">
+      <td>{{ when(r.created) }}</td>
+      <td><b>{{ r.name }}</b><div><a href="https://wa.me/{{ r.phone|wa_num }}" target="_blank" rel="noopener">{{ r.phone }}</a></div>{% if r.email %}<div><a href="mailto:{{ r.email }}">{{ r.email }}</a></div>{% endif %}</td>
+      <td class="hide-sm">{{ names.get(r.attar, r.attar) or 'A selection' }}</td>
+      <td style="max-width:360px;white-space:pre-wrap">{{ r.message }}</td>
+      <td style="white-space:nowrap">
+        <form method="post" action="{{ url_for('admin.enquiry_update', eid=r.id) }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn light small" type="submit">{{ 'Reopen' if r.handled else 'Mark done' }}</button></form>
+        <form method="post" action="{{ url_for('admin.enquiry_update', eid=r.id) }}" style="display:inline" data-confirm="Delete this request?"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><button class="btn danger small" type="submit">Delete</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="hint">No viewing requests yet.</p>{% endif %}
+</div>
+{% endblock %}

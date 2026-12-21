@@ -1,0 +1,25 @@
+<div class="bag" id="bag" aria-hidden="true" data-remove="{{ t('bag.remove') }}">
+  <div class="bag-scrim" data-bag-close></div>
+  <section class="bag-panel" role="dialog" aria-modal="true" aria-labelledby="bagTitle" tabindex="-1">
+    <header class="bag-head">
+      <h2 id="bagTitle">{{ t('bag.title') }}</h2>
+      <button class="bag-x lbl" type="button" data-bag-close>{{ t('bag.close') }}</button>
+    </header>
+    <p class="bag-notice" data-bag-notice role="status" aria-live="polite"></p>
+    <ul class="bag-lines" data-bag-lines></ul>
+    <div class="bag-empty" data-bag-empty>
+      <p>{{ t('bag.empty') }}</p>
+      <a class="plain" href="{{ url_for('shop') }}">{{ t('bag.browse') }}</a>
+    </div>
+    <footer class="bag-foot" data-bag-foot>
+      <dl class="sums">
+        <div><dt>{{ t('bag.subtotal') }}</dt><dd data-bag-subtotal></dd></div>
+        <div><dt>{{ t('bag.delivery') }}</dt><dd data-bag-delivery></dd></div>
+        <div class="sum-total"><dt>{{ t('bag.total') }}</dt><dd data-bag-total></dd></div>
+      </dl>
+      <p class="bag-free lbl" data-bag-free></p>
+      {% include "_courier.html" %}
+      <a class="btn btn-wide" href="{{ url_for('checkout') }}"><span>{{ t('bag.checkout') }}</span>{% include "_arrow.html" %}</a>
+    </footer>
+  </section>
+</div>

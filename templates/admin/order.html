@@ -1,0 +1,78 @@
+{% extends "admin/base.html" %}
+{% block title %}Order {{ o.number }}{% endblock %}
+{% block main %}
+<div class="top">
+  <div><h1>Order {{ o.number }}</h1><p class="sub">{{ when(o.created) }} · <span class="pill {{ o.status }}">{{ label(ORDER_STATUSES, o.status) }}</span> <span class="pill {{ o.payment }}">{{ label(PAYMENT_STATUSES, o.payment) }}</span></p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn light" href="{{ url_for('admin.order_print', oid=o.id) }}" target="_blank">Print packing slip</a>
+    <a class="btn light" href="{{ cust_wa }}" target="_blank" rel="noopener">WhatsApp the customer</a>
+  </div>
+</div>
+
+{% if o.method == 'bank' and o.payment != 'paid' and o.status != 'cancelled' %}
+<p class="note" style="margin-bottom:16px">Bank transfer: the customer sends the payment screenshot on WhatsApp. Check that the money has really reached your account (screenshots can be faked), then set Payment to <b>Paid</b>, save, and send the order by {{ s.courier_name or 'courier' }}.</p>
+{% elif o.method == 'cod' and o.status == 'new' %}
+<p class="note" style="margin-bottom:16px">Cash on delivery: call or WhatsApp the customer to confirm, then book the parcel with {{ s.courier_name or 'the courier' }} (cash to collect: {{ o.total|money }}).</p>
+{% endif %}
+
+<div class="cols">
+  <div>
+    <div class="card">
+      <h2>Items</h2>
+      <table class="lines">
+        {% for i in o['items'] %}<tr><td>{{ i.qty }} ×</td><td>{{ i.name }} <span class="hint">{{ i.size }}</span></td><td class="num">{{ i.price|money }}</td><td class="num"><b>{{ i.line_total|money }}</b></td></tr>{% endfor %}
+        <tr><td></td><td class="hint">Subtotal</td><td></td><td class="num">{{ o.subtotal|money }}</td></tr>
+        <tr><td></td><td class="hint">Delivery</td><td></td><td class="num">{{ o.delivery|money if o.delivery else 'Free' }}</td></tr>
+        <tr><td></td><td><b>Total</b></td><td></td><td class="num"><b>{{ o.total|money }}</b></td></tr>
+      </table>
+    </div>
+
+    <form class="card" method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <h2>Customer and delivery</h2>
+      <div class="grid2">
+        <label class="fld">Name<input name="name" value="{{ o.name }}"></label>
+        <label class="fld">Phone<input name="phone" value="{{ o.phone }}"></label>
+        <label class="fld">E-mail<input name="email" value="{{ o.email or '' }}"></label>
+        <label class="fld">City<input name="city" value="{{ o.city }}"></label>
+        <label class="fld span2">Address<textarea name="address" rows="2">{{ o.address }}</textarea></label>
+        <label class="fld span2">Customer's notes<textarea name="notes" rows="2">{{ o.notes or '' }}</textarea></label>
+      </div>
+      <h2 style="margin-top:22px">Status</h2>
+      <div class="grid2">
+        <label class="fld">Order status<select name="status">{% for k, v in ORDER_STATUSES %}<option value="{{ k }}" {{ 'selected' if o.status == k }}>{{ v }}</option>{% endfor %}</select>
+          <span class="hint">Cancelling puts the bottles back in stock.</span></label>
+        <label class="fld">Payment<select name="payment">{% for k, v in PAYMENT_STATUSES %}<option value="{{ k }}" {{ 'selected' if o.payment == k }}>{{ v }}</option>{% endfor %}</select>
+          <span class="hint">{{ method_label(o.method) }}. Cash orders turn Paid when marked Delivered.</span></label>
+        <label class="fld span2">Private note (only you see this)<textarea name="admin_note" rows="3">{{ o.admin_note }}</textarea></label>
+      </div>
+      <div class="savebar"><button class="btn" type="submit">Save order</button></div>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Payment</h2>
+      <dl class="kv">
+        <dt>Method</dt><dd>{{ method_label(o.method) }}</dd>
+        <dt>Courier</dt><dd>{{ s.courier_name }}</dd>
+        <dt>Status</dt><dd><span class="pill {{ o.payment }}">{{ label(PAYMENT_STATUSES, o.payment) }}</span></dd>
+        {% if o.paid_at %}<dt>Paid on</dt><dd>{{ when(o.paid_at) }}</dd>{% endif %}
+      </dl>
+    </div>
+    <div class="card">
+      <h2>Customer's link</h2>
+      <p class="hint" style="margin-bottom:8px">The customer's own page for this order, with its status and payment details:</p>
+      <code>{{ link }}</code>
+    </div>
+    {% if o.status == 'cancelled' %}
+    <form class="card" method="post" action="{{ url_for('admin.order_delete', oid=o.id) }}" data-confirm="Delete order {{ o.number }} for good?">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <h2>Delete</h2>
+      <p class="hint" style="margin-bottom:12px">Removes this cancelled order completely.</p>
+      <button class="btn danger" type="submit">Delete order</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

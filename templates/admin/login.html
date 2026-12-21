@@ -1,0 +1,9 @@
+{% extends "admin/auth.html" %}
+{% block title %}Log in{% endblock %}
+{% block form %}
+<h1>{{ s.brand }} admin</h1>
+<label class="fld">Username<input name="username" autocomplete="username" required autofocus></label>
+<label class="fld">Password<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="btn" type="submit">Log in</button>
+<p class="hint">Forgot the password? Run <code>python set_admin_password.py</code> in the site folder (see the README).</p>
+{% endblock %}

@@ -1,0 +1,17 @@
+# private: database, secret key, test orders
+data/
+*.db
+*.db-shm
+*.db-wal
+secret.key
+setup-code.txt
+
+# python and editor junk
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+Thumbs.db
+desktop.ini

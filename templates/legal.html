@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block bodyclass %}inner{% endblock %}
+{% block title %}{{ page[0] }} | {{ cfg.BRAND }}{% endblock %}
+{% block desc %}{{ t('seo.legal_desc', title=page[0]) }}{% endblock %}
+{% block robots %}{% if kind == '404' %}noindex, follow{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block main %}
+<section class="legal">
+  <h1>{{ page[0] }}</h1>
+  {% if kind == '404' %}
+  {% if page[1] %}<p class="lede">{{ page[1] }}</p>{% endif %}
+  <p class="lede"><a href="{{ url_for('home') }}">Return to the house</a> or <a href="{{ url_for('shop') }}">see the shop</a>.</p>
+  {% else %}
+  {{ page_html(page[1]) }}
+  {% endif %}
+</section>
+{% endblock %}

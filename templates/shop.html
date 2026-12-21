@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ t('seo.shop_title') }}{% endblock %}
+{% block desc %}{{ t('seo.shop_desc', names=(attars|map(attribute='name')|join(', '))) }}{% endblock %}
+{% block ld %}{{ list_ld|jsonld }}{% endblock %}
+{% block bodyclass %}inner shop-page{% endblock %}
+{% block main %}
+<section class="shop">
+  <header class="shop-head">
+    <p class="lbl" data-depth>{{ t('shop.label') }}</p>
+    <h1 class="h2" data-depth>{{ tr('shop.title', count=attars|length) }}</h1>
+    <p class="lede" data-depth>{{ t('shop.intro') }}</p>
+    <div data-depth>{% with courier_big=True %}{% include "_courier.html" %}{% endwith %}</div>
+  </header>
+  <ul class="shop-grid">
+    {% for p in attars %}
+    <li class="shop-item" style="--oil:{{ p.oil }}" data-depth>
+      <a class="shop-pic" href="{{ url_for('attar', slug=p.slug) }}" tabindex="-1" aria-hidden="true">
+        <img src="{{ img(p.img_card_sm) }}" srcset="{{ img(p.img_card_sm) }} 480w, {{ img(p.img_card) }} 900w" sizes="(max-width: 700px) 92vw, 30vw" alt="{{ p.name }}, {{ p.kind }}" width="900" height="1200" loading="{{ 'eager' if loop.index <= 3 else 'lazy' }}" decoding="async">
+      </a>
+      <div class="shop-say">
+        <p class="lbl">Nº {{ p.no|no2 }} <i class="sep"></i> {{ p.kind }}</p>
+        <h2 class="shop-name"><a href="{{ url_for('attar', slug=p.slug) }}">{{ p|nm }}</a></h2>
+        <p class="shop-line">{{ p.line }}</p>
+        {% with compact=True %}{% include "_buy.html" %}{% endwith %}
+        <a class="plain shop-film" href="{{ url_for('attar', slug=p.slug) }}">{{ t('shop.film') if p.film else t('shop.details') }}</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block bodyclass %}home{% endblock %}
+{% block ld %}{{ list_ld|jsonld }}{% if faq_ld %}{{ faq_ld|jsonld }}{% endif %}{% endblock %}
+{% block preload %}<link rel="preload" href="{{ house.base }}/d-001.jpg" as="image" media="(min-aspect-ratio: 17/20)"><link rel="preload" href="{{ house.base }}/p-001.jpg" as="image" media="(max-aspect-ratio: 17/20)">{% endblock %}
+{% block main %}
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="ld-flacon"><i class="ld-cap"></i><i class="ld-glass"><s id="ldFill"></s></i></div>
+  <p class="ld-word">{{ cfg.BRAND|brandmark }}</p>
+  <p class="lbl ld-pc"><span id="ldPc">0</span></p>
+</div>
+
+<section class="film film-house" id="house" aria-label="The house film" data-film data-mode="house" data-base="{{ house.base }}" data-n="{{ house.n }}" data-pn="{{ house.pn }}" data-ar="{{ house.ar }}" data-end=".9">
+  <div class="stage">
+    <div class="space"><div class="plane"><canvas></canvas><i class="glare"></i></div></div>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="caps">
+      <div class="cap cap-intro" data-a="1" data-b="20">
+        <p class="lbl">{{ t('home.hero_label1') }} <i class="sep"></i> {{ t('home.hero_label2') }}</p>
+        <h1 class="hero-title"><span>{{ tr('home.hero_line1') }}</span><span>{{ tr('home.hero_line2') }}</span></h1>
+        <p class="hero-sub">{{ t('home.hero_sub') }}</p>
+      </div>
+      {% for s in scenes %}
+      <a class="cap cap-scene" href="{{ url_for('attar', slug=s.p.slug) }}" data-a="{{ [s.a, 23]|max }}" data-b="{{ s.b if not s.last else 228 }}" style="--oil:{{ s.p.oil }}">
+        <span class="lbl">Nº {{ s.p.no|no2 }} <i class="sep"></i> {{ s.p.kind }}</span>
+        <b class="scene-name">{{ s.p|nm }}</b>
+        <span class="scene-go lbl">{{ t('common.scroll_film') }} {% include "_arrow.html" %}</span>
+      </a>
+      {% endfor %}
+      <div class="cap cap-end" data-a="229" data-b="260">
+        <p class="lbl">{{ t('home.end_label') }}</p>
+        <p class="end-title">{{ tr('home.end_title') }}</p>
+      </div>
+    </div>
+    <ol class="rail" aria-hidden="true">
+      {% for s in scenes %}<li style="--oil:{{ s.p.oil }}" data-a="{{ s.a }}" data-b="{{ s.b }}"><i></i><span>{{ s.p.name }}</span></li>{% endfor %}
+    </ol>
+    <p class="hint lbl" aria-hidden="true"><i></i><span class="h-fine">{{ t('common.hint_fine') }}</span><span class="h-touch">{{ t('common.hint_touch') }}</span></p>
+  </div>
+</section>
+
+<section class="statement" aria-label="The house">
+  <p class="big" data-split>{{ t('home.statement') }}</p>
+</section>
+
+{% if attars %}
+<section class="coll" id="collection" aria-label="The collection" style="--count:{{ attars|length }}">
+  <div class="coll-stage">
+    <div class="coll-glow" aria-hidden="true"></div>
+    <header class="coll-head">
+      <p class="lbl">{{ t('home.coll_label', count=count) }} <i class="sep"></i> {{ t('home.coll_count', count=count) }}</p>
+      <h2 class="h2">{{ tr('home.coll_title', count=count) }}</h2>
+    </header>
+    <div class="coll-space">
+      <ul class="ring" id="ring">
+        {% for p in attars %}
+        <li class="card" style="--oil:{{ p.oil }}" data-i="{{ loop.index0 }}">
+          <a href="{{ url_for('attar', slug=p.slug) }}" aria-label="{{ p.name }}, {{ p.kind }}, {{ p.price|money }}. {{ t('common.scroll_film') }}">
+            <span class="card-img"><img src="{{ img(p.img_card_sm) }}" srcset="{{ img(p.img_card_sm) }} 480w, {{ img(p.img_card) }} 900w" sizes="(max-width: 700px) 70vw, 30vw" alt="{{ p.name }} in its crystal flacon" width="900" height="1200" decoding="async" {% if loop.index > 3 %}loading="lazy"{% endif %}></span>
+            <i class="card-beam" aria-hidden="true"></i>
+            <span class="card-no lbl">Nº {{ p.no|no2 }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="coll-info" aria-live="polite">
+      {% for p in attars %}
+      <div class="ci{% if loop.first %} on{% endif %}" style="--oil:{{ p.oil }}">
+        <p class="lbl">{{ p.kind }} <i class="sep"></i> {{ p.size }}{% if p.edition %} <i class="sep"></i> {{ t('common.edition_of', n=p.edition) }}{% endif %}</p>
+        <h3 class="ci-name">{{ p|nm }}</h3>
+        <p class="ci-line">{{ p.line }}</p>
+        <p class="ci-buy"><span class="price">{% if p.multi_price %}{{ t('pdp.from') }} {% endif %}{{ p.price|money }}</span><a class="btn" href="{{ url_for('attar', slug=p.slug) }}" tabindex="-1"><span>{{ t('common.scroll_film') if p.film else t('shop.details') }}</span>{% include "_arrow.html" %}</a></p>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="coll-count lbl" aria-hidden="true"><b id="collNo">01</b><i><s id="collBar"></s></i><span>{{ count }}</span></div>
+  </div>
+</section>
+{% endif %}
+
+<section class="craft" id="craft" aria-label="The craft">
+  <header class="sec-head">
+    <p class="lbl" data-depth>{{ t('home.craft_label') }}</p>
+    <h2 class="h2" data-depth>{{ tr('home.craft_title') }}</h2>
+  </header>
+  <ol class="craft-list">
+    {% for c in craft %}
+    <li class="craft-item" data-depth style="--k:{{ loop.index0 }}">
+      <figure class="craft-pic"><img src="{{ img(c.img) }}" alt="{{ c.title }}: {{ c.body }}" width="720" height="900" loading="lazy" decoding="async"></figure>
+      <span class="lbl">{{ loop.index|no2 }}</span>
+      <h3>{{ c.title }}</h3>
+      <p>{{ c.body }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="index" aria-label="{{ t('home.index_label') }}">
+  <header class="sec-head">
+    <p class="lbl" data-depth>{{ t('home.index_label') }}</p>
+    <h2 class="h2" data-depth>{{ tr('home.index_title', count=count) }}</h2>
+  </header>
+  <ul class="idx">
+    {% for p in attars %}
+    <li data-depth style="--oil:{{ p.oil }}"><a href="{{ url_for('attar', slug=p.slug) }}" data-peek="{{ loop.index0 }}">
+      <span class="lbl idx-no">{{ p.no|no2 }}</span>
+      <b class="idx-name">{{ p|nm }}</b>
+      <span class="idx-kind">{{ p.kind }}</span>
+      <span class="idx-size lbl">{{ p.size }}{% if p.edition %} <i class="sep"></i> {{ t('common.edition_of', n=p.edition) }}{% endif %}</span>
+      <span class="idx-price">{% if p.multi_price %}{{ t('pdp.from') }} {% endif %}{{ p.price|money }}</span>
+      {% include "_arrow.html" %}
+    </a></li>
+    {% endfor %}
+  </ul>
+  <div class="peek" id="peek" aria-hidden="true">
+    {% for p in attars %}<img src="{{ img(p.img_card_sm) }}" alt="" width="480" height="640" loading="lazy" decoding="async">{% endfor %}
+  </div>
+</section>
+
+<section class="about" id="about" aria-labelledby="aboutTitle">
+  <div class="about-in">
+    <p class="lbl" data-depth>{{ t('about.label') }}</p>
+    <h2 class="h2" id="aboutTitle" data-depth>{{ tr('about.title') }}</h2>
+    <div class="about-cols">
+      <p data-depth>{{ t('about.p1') }}</p>
+      <p data-depth>{{ t('about.p2') }}</p>
+    </div>
+    <div data-depth>{% with courier_big=True %}{% include "_courier.html" %}{% endwith %}</div>
+  </div>
+</section>
+
+{% if faq %}
+<section class="faq" id="faq" aria-labelledby="faqTitle">
+  <header class="sec-head">
+    <p class="lbl" data-depth>{{ t('faq.label') }}</p>
+    <h2 class="h2" id="faqTitle" data-depth>{{ tr('faq.title') }}</h2>
+  </header>
+  <div class="faq-list">
+    {% for q, ans in faq %}
+    <details class="faq-item" data-depth{% if loop.first %} open{% endif %}>
+      <summary><h3>{{ q }}</h3><i aria-hidden="true"></i></summary>
+      <p>{{ ans }}</p>
+    </details>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% with heading=t('home.viewing_title'), text=t('home.viewing_text'), a={"slug": "", "img_wide": (attars|last).img_wide if attars else ""} %}{% include "_viewing.html" %}{% endwith %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('js/film.js') }}" defer></script>
+<script src="{{ asset('js/home.js') }}" defer></script>
+<script src="{{ asset('js/site.js') }}" defer></script>
+{% endblock %}

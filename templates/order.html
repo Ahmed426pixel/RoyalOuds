@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ t('ord.number') }} {{ o.number }} | {{ cfg.BRAND }}{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block bodyclass %}inner order-page{% endblock %}
+{% block main %}
+{% set first = (o.name or '').split(' ')[0] %}
+{% set total = o.total|money %}
+<section class="ord">
+  <div class="ord-main">
+    <p class="lbl">{{ t('ord.number') }} <i class="sep"></i> {{ o.number }}</p>
+    <h1 class="ord-title">{{ t('ord.title', first=first) }}</h1>
+
+    {% if o.status == 'cancelled' %}
+      <p class="ord-msg">{{ t('ord.cancelled', order=o.number) }}</p>
+    {% elif o.payment == 'paid' %}
+      <p class="ord-msg">{{ t('ord.bank_paid', order=o.number) }}</p>
+    {% elif o.method == 'bank' %}
+      <p class="ord-msg">{{ t('ord.bank', order=o.number, total=total) }}</p>
+      <ol class="ord-steps">
+        <li><b>1</b><span>{{ t('ord.step1') }}</span></li>
+        <li><b>2</b><span>{{ t('ord.step2') }}</span></li>
+        <li><b>3</b><span>{{ t('ord.step3') }}</span></li>
+      </ol>
+      <div class="bank-box">
+        <p class="lbl">{{ t('ord.bank_h') }}</p>
+        <dl>
+          {% if s.bank_title %}<div><dt>Account title</dt><dd>{{ s.bank_title }}</dd></div>{% endif %}
+          {% if s.bank_name %}<div><dt>Bank</dt><dd>{{ s.bank_name }}</dd></div>{% endif %}
+          {% if s.bank_account %}<div><dt>Account number</dt><dd><span data-copy>{{ s.bank_account }}</span></dd></div>{% endif %}
+          {% if s.bank_iban %}<div><dt>IBAN</dt><dd><span data-copy>{{ s.bank_iban }}</span></dd></div>{% endif %}
+          <div><dt>Amount</dt><dd>{{ total }}</dd></div>
+        </dl>
+        <p class="lbl">{{ t('ord.bank_ref', order=o.number) }}</p>
+      </div>
+      <p class="ord-wa"><a class="btn btn-wa" href="{{ wa(t('ord.screenshot_msg', order=o.number, total=total)) }}" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"/><path d="M8.8 8.6c.2-.5.5-.5.8-.5h.5c.2 0 .4 0 .6.5l.7 1.6c.1.2.1.4 0 .6l-.5.6c-.1.2-.2.3 0 .6.4.7 1.6 2 3 2.5.3.1.4 0 .6-.1l.6-.7c.2-.2.4-.2.6-.1l1.6.8c.2.1.4.2.4.4 0 .3 0 1-.4 1.4-.4.5-1.3.9-2.2.8-2.5-.3-5.6-3-6.1-5.4-.2-.9 0-1.6.2-2Z"/></svg><span>{{ t('ord.screenshot') }}</span></a></p>
+    {% else %}
+      <p class="ord-msg">{{ t('ord.cod', order=o.number, total=total) }}</p>
+    {% endif %}
+
+    {% if o.status != 'cancelled' and not (o.method == 'bank' and o.payment != 'paid') %}
+    <p class="ord-wa"><a class="btn btn-line" href="{{ wa(t('ord.whatsapp_msg', order=o.number, total=total)) }}" rel="noopener"><span>{{ t('ord.whatsapp') }}</span></a></p>
+    {% endif %}
+    {% include "_courier.html" %}
+
+    <dl class="ord-facts">
+      <div><dt class="lbl">{{ t('ord.status') }}</dt><dd>{{ status_label }}</dd></div>
+      <div><dt class="lbl">{{ t('ord.payment') }}</dt><dd>{{ method_label }}{% if o.payment == 'paid' %} &middot; {{ payment_label }}{% endif %}</dd></div>
+      {% if courier().name %}<div><dt class="lbl">{{ t('bag.delivery') }}</dt><dd>{{ courier().name }}</dd></div>{% endif %}
+      <div><dt class="lbl">{{ t('ord.deliver_to') }}</dt><dd>{{ o.name }}<br>{{ o.phone }}<br>{{ o.address }}<br>{{ o.city }}</dd></div>
+    </dl>
+  </div>
+
+  <aside class="co-sum">
+    <p class="lbl">{{ t('co.summary') }}</p>
+    <ul class="co-lines">
+      {% for x in o['items'] %}
+      <li><div><b>{{ x.name }}</b><span class="lbl">{{ x.size }} &times; {{ x.qty }}</span></div><span class="co-amt">{{ x.line_total|money }}</span></li>
+      {% endfor %}
+    </ul>
+    <dl class="sums">
+      <div><dt>{{ t('bag.subtotal') }}</dt><dd>{{ o.subtotal|money }}</dd></div>
+      <div><dt>{{ t('bag.delivery') }}</dt><dd>{{ o.delivery|money if o.delivery else t('bag.free') }}</dd></div>
+      <div class="sum-total"><dt>{{ t('bag.total') }}</dt><dd>{{ total }}</dd></div>
+    </dl>
+    <a class="plain" href="{{ url_for('shop') }}">{{ t('ord.continue') }}</a>
+  </aside>
+</section>
+{% endblock %}

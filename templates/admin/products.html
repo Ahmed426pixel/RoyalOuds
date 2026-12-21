@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% block title %}Products{% endblock %}
+{% block main %}
+<div class="top"><div><h1>Products and prices</h1><p class="sub">Tap a product to change its name, sizes, prices, stock, photos and wording.</p></div>
+  <a class="btn" href="{{ url_for('admin.product_new') }}">+ Add a product</a></div>
+<form class="card" method="post" action="{{ url_for('admin.products_arrange') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="tablewrap"><table>
+    <tr><th>Order</th><th></th><th>Product</th><th class="hide-sm">Sizes and prices</th><th>On the site</th></tr>
+    {% for p in rows %}
+    <tr class="prodrow">
+      <td><input type="number" name="pos-{{ p.id }}" value="{{ p.position }}" min="0" max="999" aria-label="Position of {{ p.name }}"></td>
+      <td><a href="{{ url_for('admin.product_edit', pid=p.id) }}"><img class="thumb" src="{{ img(p.img_card_sm) }}" alt=""></a></td>
+      <td><a href="{{ url_for('admin.product_edit', pid=p.id) }}"><b><span class="dot" style="background:{{ p.oil }}"></span>{{ p.name }}</b></a>
+        <div class="hint">{{ p.kind }}{% if p.film %} · has a film{% endif %}</div></td>
+      <td class="hide-sm">{% for v in p.all_variants %}<div>{{ v.label }} · {{ v.price|money }}{% if v.stock is not none %} · <span class="{{ 'pill cancelled' if v.stock <= 0 }}">{{ v.stock }} in stock</span>{% endif %}{% if not v.active %} <span class="pill off">hidden</span>{% endif %}</div>{% else %}<span class="pill cancelled">No sizes</span>{% endfor %}</td>
+      <td><label class="check"><input type="checkbox" name="on-{{ p.id }}" {{ 'checked' if p.active }}> Show</label></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <div class="savebar"><button class="btn" type="submit">Save order and visibility</button><span class="hint">Lower numbers come first on the site.</span></div>
+</form>
+{% endblock %}

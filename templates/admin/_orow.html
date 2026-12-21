@@ -1,0 +1,8 @@
+<tr class="rowlink" data-href="{{ url_for('admin.order', oid=o.id) }}">
+  <td><a href="{{ url_for('admin.order', oid=o.id) }}"><b>{{ o.number }}</b></a><div class="hint">{{ when(o.created) }}</div></td>
+  <td>{{ o.name }}<div class="hint">{{ o.phone }}{% if o.city %} · {{ o.city }}{% endif %}</div></td>
+  <td class="hide-sm">{% for i in o['items'] %}{{ i.qty }} × {{ i.name }} <span class="hint">{{ i.size }}</span>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+  <td><span class="pill {{ o.status }}">{{ label(ORDER_STATUSES, o.status) }}</span></td>
+  <td><span class="pill {{ o.payment }}">{{ label(PAYMENT_STATUSES, o.payment) }}</span><div class="hint">{{ method_label(o.method) }}</div></td>
+  <td class="num">{{ o.total|money }}</td>
+</tr>

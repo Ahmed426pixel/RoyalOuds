@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% block title %}Overview{% endblock %}
+{% block main %}
+<div class="top"><div><h1>Overview</h1><p class="sub">{{ s.brand }} · {{ attars|length }} products on the site</p></div>
+  <a class="btn light" href="{{ url_for('admin.orders_csv') }}">Download all orders (Excel/CSV)</a></div>
+
+<div class="stats">
+  <a class="stat" href="{{ url_for('admin.orders', status='new') }}"><span>New orders to confirm</span><b>{{ stats.new }}</b></a>
+  <a class="stat" href="{{ url_for('admin.orders') }}"><span>Orders today</span><b>{{ stats.today }}</b></a>
+  <a class="stat" href="{{ url_for('admin.orders', payment='awaiting') }}"><span>Awaiting payment</span><b>{{ stats.awaiting }}</b></a>
+  <div class="stat"><span>Sales this month</span><b>{{ stats.month|money }}</b></div>
+  <a class="stat" href="{{ url_for('admin.enquiries') }}"><span>Viewing requests</span><b>{{ stats.enquiries }}</b></a>
+</div>
+
+{% if todo %}
+<div class="card"><h2>To do</h2><ul class="todo">{% for t_, href in todo %}<li><a href="{{ href }}">{{ t_ }} →</a></li>{% endfor %}</ul></div>
+{% endif %}
+
+<div class="cols">
+  <div class="card">
+    <h2>Latest orders</h2>
+    {% if recent %}
+    <div class="tablewrap"><table>{% include "admin/_othead.html" %}{% for o in recent %}{% include "admin/_orow.html" %}{% endfor %}</table></div>
+    <p style="margin-top:12px"><a href="{{ url_for('admin.orders') }}">All orders →</a></p>
+    {% else %}<p class="hint">No orders yet. They will appear here the moment a customer orders.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Low stock</h2>
+    {% if low %}
+    <table>{% for v in low %}<tr><td><a href="{{ url_for('admin.product_edit', pid=v.pid) }}">{{ v.pname }}</a> <span class="hint">{{ v.label }}</span></td><td class="num">{% if v.stock <= 0 %}<span class="pill cancelled">Sold out</span>{% else %}{{ v.stock }} left{% endif %}</td></tr>{% endfor %}</table>
+    {% else %}<p class="hint">Nothing is running low. (Sizes with an empty stock box are never counted down.)</p>{% endif %}
+  </div>
+</div>
+{% endblock %}
