@@ -24,7 +24,8 @@ A.config["TESTING"] = True
 
 
 def con():
-    return store.connect(os.path.join(TMP, "royalouds.db"))
+    import config
+    return store.connect(config.DB_TARGET)       # the SQLite file, or Postgres when DATABASE_URL is set
 
 
 def variant_of(slug):
@@ -448,6 +449,37 @@ def test_admin_orders_cancel_restocks():
     assert o["number"] in csv and "Ayesha Khan" in csv
     db.execute("UPDATE variants SET stock=NULL WHERE id=?", (vid,))
     db.close()
+
+
+def test_uploads_go_to_vercel_blob(monkeypatch):
+    """Online, uploaded pictures are kept in Vercel Blob (the site's own folder cannot be written there)."""
+    import vercel.blob.sync as vb
+    saved = {}
+
+    class Put:
+        def __init__(self, path):
+            self.url = "https://abc123.public.blob.vercel-storage.com/" + path
+
+    def fake_put(pathname, body, **kw):
+        assert kw["access"] == "public" and kw["content_type"] == "image/png" and body[:4] == b"\x89PNG"
+        saved[pathname] = body
+        return Put(pathname)
+    monkeypatch.setattr(vb, "put_blob", fake_put)
+    monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
+    c = admin_client()
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGBA", (900, 300), (20, 20, 200, 255)).save(buf, "PNG")
+    buf.seek(0)
+    s = store.all_settings(con())
+    form = {k: s.get(k, "") for k in ["brand", "whatsapp", "email", "courier_name", "bank_account", "bank_iban", "bank_title", "bank_name"]}
+    form.update(csrf=csrf(c, "/admin/settings"), pay_cod="on", pay_bank="on", courier_logo=(buf, "logo.png"))
+    assert c.post("/admin/settings", data=form, content_type="multipart/form-data").status_code == 302
+    logo = store.all_settings(con())["courier_logo"]
+    assert logo.startswith("https://abc123.public.blob.vercel-storage.com/uploads/courier-logo-") and len(saved) == 1
+    r = A.test_client().get("/attar/oud-kinam")
+    assert logo in r.get_data(as_text=True) and "https://*.public.blob.vercel-storage.com" in r.headers["Content-Security-Policy"]
+    setting(courier_logo="")
 
 
 def test_admin_courier_logo_and_slug_change():
