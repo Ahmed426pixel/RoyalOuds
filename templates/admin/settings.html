@@ -28,7 +28,7 @@
       <label class="fld">Delivery company <span class="hint">shown at checkout, in the bag and on every order</span><input name="courier_name" value="{{ s.courier_name }}" maxlength="60" placeholder="Daewoo Fastex"></label>
       <div class="fld">Delivery company logo <span class="hint">PNG with a clear background works best. JPG, PNG or WebP.</span>
         {% set cl = courier().logo %}
-        {% if cl %}<img class="logo-prev" src="{{ cl }}" alt="{{ s.courier_name }} logo">{% if not s.courier_logo %}<span class="hint">from static/img/daewoo-fastex-logo; uploading one here replaces it</span>{% endif %}{% endif %}
+        {% if cl %}<img class="logo-prev" src="{{ cl }}" alt="{{ s.courier_name }} logo">{% if not s.courier_logo %}<span class="hint">from public/static/img/daewoo-fastex-logo; uploading one here replaces it</span>{% endif %}{% endif %}
         <input type="file" name="courier_logo" accept="image/png,image/jpeg,image/webp">
         {% if s.courier_logo %}<label class="check"><input type="checkbox" name="clear_courier_logo"> Remove the logo (the name is shown instead)</label>{% endif %}
       </div>

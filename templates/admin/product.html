@@ -2,7 +2,7 @@
 {% block title %}{{ p.name or 'New product' }}{% endblock %}
 {% block main %}
 <div class="top">
-  <div><h1>{{ p.name or 'New product' }}</h1>{% if p.id %}<p class="sub">Web address: <a href="{{ url_for('attar', slug=p.slug) }}" target="_blank">/attar/{{ p.slug }}</a>{% if p.film %} · plays its scroll film (folder static/frames/{{ p.film_dir }}){% else %} · no film (shows the photo){% endif %}</p>{% endif %}</div>
+  <div><h1>{{ p.name or 'New product' }}</h1>{% if p.id %}<p class="sub">Web address: <a href="{{ url_for('attar', slug=p.slug) }}" target="_blank">/attar/{{ p.slug }}</a>{% if p.film %} · plays its scroll film (folder public/static/frames/{{ p.film_dir }}){% else %} · no film (shows the photo){% endif %}</p>{% endif %}</div>
   <a class="btn light" href="{{ url_for('admin.products') }}">← All products</a>
 </div>
 <form method="post" enctype="multipart/form-data" id="pform">
