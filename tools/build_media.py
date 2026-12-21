@@ -6,18 +6,19 @@ SOURCE_DIR holds the seven films and seven photos, named by slug: sandal-oud.mp4
 (see SLUGS below). Needs ffmpeg and Pillow (pip install pillow numpy).
 
 Writes, for every product:
-    static/frames/<slug>/d-001.jpg ... d-240.jpg   the film, frame by frame, for laptops (16:9 or 9:16, as filmed)
-    static/frames/<slug>/p-001.jpg ... p-120.jpg   every second frame cut upright (9:16) for phones
-    static/img/<slug>-card.webp / -card-sm.webp    the photo cut upright for the collection
-    static/img/<slug>-wide.webp                    the photo for the close-up on large screens
-and the house film (static/frames/house/), cut from the seven films, palest oil to darkest.
+    public/static/frames/<slug>/d-001.jpg ... d-240.jpg   the film, frame by frame, for laptops (16:9 or 9:16, as filmed)
+    public/static/frames/<slug>/p-001.jpg ... p-120.jpg   every second frame cut upright (9:16) for phones
+    public/static/img/<slug>-card.webp / -card-sm.webp    the photo cut upright for the collection
+    public/static/img/<slug>-wide.webp                    the photo for the close-up on large screens
+and the house film (public/static/frames/house/), cut from the seven films, palest oil to darkest.
 """
 import os, sys, glob, shutil, subprocess, tempfile
 import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STATIC = os.path.join(ROOT, "static")
+STATIC = os.path.join(ROOT, "public", "static") if os.path.isdir(os.path.join(ROOT, "public", "static")) \
+    else os.path.join(ROOT, "static")
 SLUGS = ["french-jasmine", "sandal-oud", "ceylon-oud", "iranian-zafran", "silani-oud", "oud-cambodi", "oud-kinam"]
 # The house film: (slug, start second) for each scene, in this order. Each scene is 34 frames (about 1.4 s).
 HOUSE = [("french-jasmine", 4.0), ("sandal-oud", 6.4), ("ceylon-oud", 3.0), ("iranian-zafran", 4.0),
@@ -123,7 +124,19 @@ def main(src_dir):
         for k, a in enumerate(step):
             save(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), os.path.join(out, f"{which}-{k + 1:03d}.jpg"), q)
     shutil.rmtree(tmp)
+    write_film_list()
     print("done")
+
+
+def write_film_list():
+    """public/static/frames/films.json: the folders that hold a whole film. The site reads it online, where the
+    frames are served by the CDN and are not inside the site's own code."""
+    import json
+    d = os.path.join(STATIC, "frames")
+    films = sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f, "d-001.jpg"))
+                   and os.path.isfile(os.path.join(d, f, "p-001.jpg")))
+    with open(os.path.join(d, "films.json"), "w", encoding="utf-8") as f:
+        json.dump(films, f, indent=1)
 
 
 if __name__ == "__main__":
