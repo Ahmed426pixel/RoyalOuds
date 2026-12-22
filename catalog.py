@@ -3,7 +3,7 @@ then on you change products, prices and sizes in the admin panel (/admin), not h
 
 HOUSE_SCENES below is tied to the house film's frames and stays here.
 
-Every product has its own film in static/frames/<slug>/ (made by tools/build_media.py from the film and photo
+Every product has its own film in public/static/frames/<slug>/ (made by tools/build_media.py from the film and photo
 you supply), and they are shown on the site in the order below: palest oil to darkest.
 
   oil       the colour of the oil, used for the glow around the bottle and for small accents

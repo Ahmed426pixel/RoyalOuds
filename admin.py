@@ -14,11 +14,10 @@ from functools import wraps
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, abort, Response
 from werkzeug.security import check_password_hash
 
-import config, store, texts, notify
+import config, media, store, texts, notify
 from app import db, S, order_link, rate_limited, client_ip, courier, app as _app
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
-UPLOADS = os.path.join(_app.static_folder, "uploads")
 
 
 # ---------------------------------------------------------------- first start, login and safety
@@ -180,10 +179,11 @@ def orders():
         where.append("payment=?"); args.append(pay)
     if qs:
         where.append("(number LIKE ? OR name LIKE ? OR phone LIKE ? OR city LIKE ?)"); args += [f"%{qs}%"] * 4
-    sql = "SELECT id FROM orders" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY created DESC"
+    cond = " WHERE " + " AND ".join(where) if where else ""
     page = max(1, int(request.args.get("page", 1) or 1))
-    total = con.execute(sql.replace("SELECT id", "SELECT COUNT(*)"), args).fetchone()[0]
-    ids = con.execute(sql + " LIMIT 50 OFFSET ?", (*args, (page - 1) * 50)).fetchall()
+    total = con.execute("SELECT COUNT(*) FROM orders" + cond, args).fetchone()[0]
+    ids = con.execute("SELECT id FROM orders" + cond + " ORDER BY created DESC LIMIT 50 OFFSET ?",
+                      (*args, (page - 1) * 50)).fetchall()
     rows = [store.order(con, r["id"]) for r in ids]
     return render_template("admin/orders.html", rows=rows, total=total, page=page, pages=max(1, -(-total // 50)),
                            f=dict(status=st, payment=pay, q=qs))
@@ -492,17 +492,16 @@ def save_logo(file):
     from PIL import Image
     im = read_image(file).convert("RGBA")
     im.thumbnail((600, 200), Image.LANCZOS)
-    os.makedirs(UPLOADS, exist_ok=True)
     name = f"courier-logo-{int(time.time())}{secrets.randbelow(1000):03d}.png"
-    im.save(os.path.join(UPLOADS, name), "PNG")
-    return f"uploads/{name}"
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return media.save(name, buf.getvalue())
 
 
 def save_image(file, slug, sizes):
-    """Saves an uploaded photo as WebP in each size (cropped to fill). Returns {field: path under static}."""
+    """Saves an uploaded photo as WebP in each size (cropped to fill). Returns {field: where it was saved}."""
     im = read_image(file)
     from PIL import Image, ImageOps
-    os.makedirs(UPLOADS, exist_ok=True)
     slug = slugify(slug) or "photo"
     stamp_ = f"{int(time.time())}{secrets.randbelow(1000):03d}"
     out = {}
@@ -510,8 +509,9 @@ def save_image(file, slug, sizes):
     for field, (w, h) in sizes.items():
         pic = ImageOps.fit(im, (w, h), Image.LANCZOS, centering=(0.5, 0.45))
         name = f"{slug}-{field.replace('img_', '').replace('_', '-')}-{stamp_}.webp"
-        pic.save(os.path.join(UPLOADS, name), "WEBP", quality=84, method=5)
-        out[field] = f"uploads/{name}"
+        buf = io.BytesIO()
+        pic.save(buf, "WEBP", quality=84, method=5)
+        out[field] = media.save(name, buf.getvalue())
     return out
 
 

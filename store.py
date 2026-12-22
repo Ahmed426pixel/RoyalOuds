@@ -1,15 +1,19 @@
 """The shop's data: settings, editable text, products and their sizes, orders and viewing requests.
 
-Everything lives in one SQLite file (data/royalouds.db by default). The first time the site starts it creates the
-tables and fills them from catalog.py, so the site looks exactly as before until you change things in the admin.
+On your computer everything lives in one SQLite file (data/royalouds.db). Online (Vercel) it lives in a Postgres
+database (Neon), found through the DATABASE_URL setting; the same SQL runs on both (see PgConnection below).
+The first time the site starts it creates the tables and fills them from catalog.py, so the site looks exactly as
+before until you change things in the admin.
 """
-import json, os, re, secrets, sqlite3, time
+import functools, json, os, re, secrets, sqlite3, time
 from contextlib import contextmanager
 
 import catalog, texts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATIC = os.path.join(HERE, "static")
+# Pictures, scripts and film frames: public/static/ (served by Vercel's CDN), or static/ in an older checkout.
+STATIC = os.path.join(HERE, "public", "static") if os.path.isdir(os.path.join(HERE, "public", "static")) \
+    else os.path.join(HERE, "static")
 
 UNITS = ["mg", "g", "ml", "tola", "kg", "l"]
 
@@ -86,8 +90,15 @@ def now():
 
 # ---------------------------------------------------------------- connection
 
-def connect(path):
-    con = sqlite3.connect(path, timeout=15, isolation_level=None)   # autocommit; transactions are explicit
+def is_postgres(target):
+    return str(target or "").startswith(("postgres://", "postgresql://"))
+
+
+def connect(target):
+    """A database connection: Postgres when target is a postgres:// address, otherwise the SQLite file at target."""
+    if is_postgres(target):
+        return PgConnection(target)
+    con = sqlite3.connect(target, timeout=15, isolation_level=None)   # autocommit; transactions are explicit
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA journal_mode = WAL")
@@ -96,15 +107,144 @@ def connect(path):
 
 @contextmanager
 def tx(con):
-    """One write transaction. BEGIN IMMEDIATE takes the write lock at once, so two orders for the last bottle
-    can never both succeed."""
-    con.execute("BEGIN IMMEDIATE")
+    """One write transaction, one at a time. On SQLite, BEGIN IMMEDIATE takes the write lock at once; on Postgres a
+    transaction lock does the same. So two orders for the last bottle can never both succeed."""
+    if isinstance(con, PgConnection):
+        con.execute("BEGIN")
+        con.execute("SELECT pg_advisory_xact_lock(784512)")
+    else:
+        con.execute("BEGIN IMMEDIATE")
     try:
         yield con
         con.execute("COMMIT")
     except BaseException:
         con.execute("ROLLBACK")
         raise
+
+
+# ---------------------------------------------------------------- Postgres (the live site on Vercel + Neon)
+
+PG_KEYS = {"settings": "key", "redirects": "old_slug"}                # tables written with INSERT OR REPLACE
+PG_ID_TABLES = ("products", "variants", "orders", "order_items", "enquiries")   # tables whose new row id is read
+
+
+class Row(dict):
+    """A result row read like SQLite's: row["name"], row[0] and dict(row) all work."""
+    __slots__ = ("_vals",)
+
+    def __getitem__(self, k):
+        return self._vals[k] if isinstance(k, (int, slice)) else dict.__getitem__(self, k)
+
+    def __iter__(self):                                         # like SQLite: tuple(row) gives the values
+        return iter(self._vals)
+
+    def __len__(self):
+        return len(self._vals)
+
+
+def _pg_rows(cursor):
+    names = [c.name for c in cursor.description or []]
+
+    def make(values):
+        r = Row(zip(names, values))
+        r._vals = values
+        return r
+    return make
+
+
+@functools.lru_cache(maxsize=512)
+def pg_sql(sql):
+    """The site's SQLite SQL, written for Postgres. Returns (sql, reads_new_id) or None for SQLite-only commands."""
+    q = sql.strip().rstrip(";")
+    m = re.match(r"(?is)^PRAGMA\s+table_info\((\w+)\)$", q)
+    if m:
+        return (f"SELECT column_name AS name FROM information_schema.columns "
+                f"WHERE table_schema = current_schema() AND table_name = '{m.group(1)}'", False)
+    if re.match(r"(?i)^PRAGMA\b", q):
+        return None
+    if re.match(r"(?i)^BEGIN\b", q):
+        return ("BEGIN", False)
+    if re.match(r"(?i)^(CREATE|ALTER)\b", q):                  # column types: SQLite's REAL is a full double
+        q = re.sub(r"(?i)\bINTEGER PRIMARY KEY\b", "SERIAL PRIMARY KEY", q)
+        q = re.sub(r"(?i)\bREAL\b", "DOUBLE PRECISION", q)
+    q = re.sub(r"(?i)\s+LIKE\s+", " ILIKE ", q)
+    new_id = False
+    m = re.match(r"(?is)^INSERT\s+OR\s+REPLACE\s+INTO\s+(\w+)\s*\(([^)]*)\)(.*)$", q)
+    if m:
+        table, cols, rest = m.group(1), [c.strip() for c in m.group(2).split(",")], m.group(3)
+        key = PG_KEYS[table]
+        upd = ", ".join(f"{c}=EXCLUDED.{c}" for c in cols if c != key)
+        q = f"INSERT INTO {table}({', '.join(cols)}){rest} ON CONFLICT ({key}) DO " + (f"UPDATE SET {upd}" if upd else "NOTHING")
+    elif re.match(r"(?is)^INSERT\s+OR\s+IGNORE\s+INTO\b", q):
+        q = re.sub(r"(?is)^INSERT\s+OR\s+IGNORE\s+INTO\b", "INSERT INTO", q) + " ON CONFLICT DO NOTHING"
+    else:
+        m = re.match(r"(?is)^INSERT\s+INTO\s+(\w+)\b", q)
+        if m and m.group(1) in PG_ID_TABLES and not re.search(r"(?i)\bON\s+CONFLICT\b|\bRETURNING\b", q):
+            q += " RETURNING id"
+            new_id = True
+    return (q.replace("%", "%%").replace("?", "%s"), new_id)
+
+
+class PgCursor:
+    def __init__(self, cur, new_id):
+        self._cur = cur
+        self.lastrowid = cur.fetchone()[0] if new_id else None
+        self.rowcount = cur.rowcount
+
+    def fetchone(self):
+        return self._cur.fetchone() if self._cur.description else None
+
+    def fetchall(self):
+        return self._cur.fetchall() if self._cur.description else []
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class _NoRows:
+    lastrowid, rowcount = None, 0
+
+    def fetchone(self):
+        return None
+
+    def fetchall(self):
+        return []
+
+    def __iter__(self):
+        return iter(())
+
+
+class PgConnection:
+    """A Postgres connection that takes the same calls (and the same SQL) as the SQLite one."""
+
+    def __init__(self, url):
+        import psycopg                                          # only needed online
+        self._con = psycopg.connect(url, autocommit=True, row_factory=_pg_rows, prepare_threshold=None,
+                                    connect_timeout=10)
+
+    def execute(self, sql, params=()):
+        t = pg_sql(sql)
+        if t is None:
+            return _NoRows()
+        q, new_id = t
+        params = tuple(int(p) if isinstance(p, bool) else p for p in (params or ()))
+        cur = self._con.cursor()
+        cur.execute(q, params)
+        return PgCursor(cur, new_id)
+
+    def executescript(self, script):
+        for part in script.split(";"):
+            if part.strip():
+                self.execute(part)
+
+    def close(self):
+        self._con.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
 
 SCHEMA = """
@@ -141,7 +281,11 @@ CREATE INDEX IF NOT EXISTS variants_product ON variants(product_id);
 
 
 def init(con):
-    con.executescript(SCHEMA)
+    if isinstance(con, PgConnection):
+        with tx(con):                                   # two cold starts at once must not both create the tables
+            con.executescript(SCHEMA)
+    else:
+        con.executescript(SCHEMA)
     cols = [r["name"] for r in con.execute("PRAGMA table_info(enquiries)")]
     if "handled" not in cols:                                   # enquiries table from an earlier version
         con.execute("ALTER TABLE enquiries ADD COLUMN handled INTEGER NOT NULL DEFAULT 0")
@@ -209,7 +353,7 @@ def upgrade(con):
     try:                                                        # the card-payment column (SQLite 3.35 and later)
         if "tracker" in [r["name"] for r in con.execute("PRAGMA table_info(orders)")]:
             con.execute("ALTER TABLE orders DROP COLUMN tracker")
-    except sqlite3.OperationalError:
+    except Exception:                                           # an older SQLite that cannot drop columns
         pass
 
 
@@ -252,8 +396,19 @@ def _parse_size(s):
 def all_settings(con):
     s = dict(SETTING_DEFAULTS)
     for r in con.execute("SELECT key, value FROM settings"):
-        s[r["key"]] = r["value"]
+        if not r["key"].startswith("_"):                         # _secret_key and the like are never shown
+            s[r["key"]] = r["value"]
     return s
+
+
+def secret_key(con):
+    """The key that signs logins and bags, kept in the database so every copy of the site online shares it."""
+    r = con.execute("SELECT value FROM settings WHERE key='_secret_key'").fetchone()
+    if r:
+        return r[0]
+    with tx(con):
+        con.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('_secret_key', ?)", (secrets.token_hex(32),))
+    return con.execute("SELECT value FROM settings WHERE key='_secret_key'").fetchone()[0]
 
 
 def save_settings(con, values):
@@ -283,10 +438,27 @@ def page(s, key):
 
 # ---------------------------------------------------------------- products
 
+FILMS_LIST = os.path.join(STATIC, "frames", "films.json")
+
+
+@functools.lru_cache(maxsize=1)
+def _film_list():
+    """The film folders listed in public/static/frames/films.json (written by tools/build_media.py). Online, the
+    frames are served by the CDN and are not inside the site's own code, so this list says which films exist."""
+    try:
+        with open(FILMS_LIST, encoding="utf-8") as f:
+            return frozenset(json.load(f))
+    except (OSError, ValueError):
+        return frozenset()
+
+
 def has_film(folder):
     folder = re.sub(r"[^a-z0-9-]", "", folder or "")
-    return bool(folder) and os.path.exists(os.path.join(STATIC, "frames", folder, "d-001.jpg")) and \
-        os.path.exists(os.path.join(STATIC, "frames", folder, "p-001.jpg"))
+    if not folder:
+        return False
+    here = os.path.join(STATIC, "frames", folder)
+    return (os.path.exists(os.path.join(here, "d-001.jpg")) and os.path.exists(os.path.join(here, "p-001.jpg"))) \
+        or folder in _film_list()
 
 
 def size_label(v):

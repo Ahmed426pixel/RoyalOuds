@@ -43,7 +43,7 @@ Safety built in: a login lasts 12 hours; after 6 wrong tries from one connection
    - the WhatsApp number (already 0327 9619800)
    - your real e-mail (the one there now is a placeholder)
    - **The Daewoo Fastex logo**, either way:
-     - save the official logo as `static/img/daewoo-fastex-logo.png` (or `.webp` / `.jpg`) before uploading the site, or
+     - save the official logo as `static/img/daewoo-fastex-logo.png` (or `public/static/img/...` after moving the folder) (or `.webp` / `.jpg`) before uploading the site, or
      - upload it in **Settings → Delivery → Delivery company logo**.
 
      A PNG with a clear background looks best. The logo then replaces the truck icon and name everywhere. Until there is one, the name "Daewoo Fastex" is shown.
@@ -88,24 +88,45 @@ What to do once the site is online (no one can promise first place on Google; th
 - **A new product without a film** gets a photo page with the same order box.
 - **Text:** **Site text** has every word on the site. Empty a box to bring back the original. Put `*stars*` around words for the gold italic.
 
-## Putting it online
+## Putting it online on Vercel (free Hobby plan)
 
-Any host that runs Python works:
-- **PythonAnywhere:** point its web app at `wsgi.py`, and map the URL `/static/` to this folder's `static` folder.
+The site runs on Vercel as one Python function, with three free parts connected to it:
+- **the code** from GitHub (every `git push` makes a new deployment)
+- **a Neon Postgres database** for products, orders, settings and text (Vercel cannot keep files, so the SQLite file is only used on your computer)
+- **a Vercel Blob store** for pictures you upload in the admin (product photos, the courier logo)
+
+Pictures, scripts and film frames are in `static/` (the site serves them itself). For faster films, move the folder once with `git mv static public/static`, commit and push: Vercel then serves it from its CDN at the same `/static/...` addresses. The site finds the files in either place.
+
+Once:
+1. **Import the repo:** in Vercel, **Add New → Project**, pick the GitHub repo, keep the preset Vercel suggests (Flask / Python), and deploy.
+2. **Connect the database:** open the project → **Storage** → **Create** → **Neon** (Serverless Postgres) → free plan → **Connect** to this project. This sets `DATABASE_URL`.
+3. **Connect Blob:** **Storage** → **Create** → **Blob** → access **Public** → **Connect** to this project. This sets `BLOB_READ_WRITE_TOKEN`.
+4. **Redeploy:** **Deployments** → the newest one → **⋯ → Redeploy**. The first start creates the tables and fills in the seven products.
+
+Then open the `.vercel.app` address, and `/admin` for the admin.
+
+Good to know:
+- Nothing else needs setting: the login-signing key is made once and kept in the database, and the admin login is in `config.py`.
+- **Photos:** one upload can be at most about 4 MB on Vercel. The admin makes big phone photos smaller in the browser before sending them.
+- **Your own domain:** project → **Settings → Domains**; then put it in **Settings → Website address** in the admin.
+- **Logs:** if a page shows an error, the reason is under the project's **Logs** tab.
+
+## Running it elsewhere
+
+- **PythonAnywhere:** point its web app at `wsgi.py`, and map the URL `/static/` to the folder `static` (or `public/static`).
 - **A VPS with gunicorn:** run `gunicorn wsgi:application` behind https.
-
-Things to know:
-- **https:** the live site must run on https (PythonAnywhere gives it for free). Login cookies are only sent over https; `python app.py` on your own computer is the one exception.
-- **Website address:** set it in Settings once you have the domain, e.g. `https://royalouds.pk`.
-- **Uploads:** photo and logo uploads go to `static/uploads/`. Keep that folder when you update the site.
+- **https:** the live site must run on https. Login cookies are only sent over https; `python app.py` on your own computer is the one exception.
+- **Uploads** without Vercel Blob go to `public/static/uploads/`. Keep that folder when you update the site.
 
 ## Your data and backups
 
-Everything you change lives in the `data` folder:
+Online, everything lives in the Neon database (Neon keeps its own backups; you can also export it from the Neon console) and uploaded pictures in Vercel Blob.
+
+On your computer, everything you change lives in the `data` folder:
 - `royalouds.db`: products, orders, settings and text
 - `secret.key`: signs logins and bags (keep it secret; never share the `data` folder)
 
-Back up the `data` folder and `static/uploads/` regularly. To update the site's code, replace the other files and keep these two folders.
+Back up the `data` folder and `public/static/uploads/` regularly. To update the site's code, replace the other files and keep these two folders.
 
 **Updating from an older version:** an old `data/zarin.db` keeps working; the site renames Zarin to RoyalOuds in it once (new order numbers start with RO). The first time it starts, the site also updates the database once: Sandool becomes Sandal Oud (old links redirect), the card payment settings and Safepay keys are deleted, cash on delivery and bank transfer are both switched on, the WhatsApp number is set to 0327 9619800, and the old admin login is removed (the fixed login in `config.py` is used instead). Orders and products are kept.
 
@@ -114,7 +135,7 @@ Back up the `data` folder and `static/uploads/` regularly. To update the site's 
     python -m pip install pytest
     python -m pytest -q tests
 
-There are 19 end-to-end tests. They run on a temporary database, so your real data is never touched. They cover the bag, checkout, cash on delivery, bank transfer and its WhatsApp screenshot button, cash-on-delivery limits, stock and two customers racing for the last bottle, that card payment is gone everywhere, SEO (titles, structured data, sitemap, robots, favicon), the security headers, the fixed login and its guessing limit, every admin page, the form-token protection, product editing with photos and new sizes, changing a product's web address, the courier logo upload (and refusing files that are not pictures), cancelling and restocking, and CSV export.
+There are 23 end-to-end tests. They run on a temporary database, so your real data is never touched (set `DATABASE_URL` to an empty Postgres database to run them on Postgres). They cover the bag, checkout, cash on delivery, bank transfer and its WhatsApp screenshot button, cash-on-delivery limits, stock and two customers racing for the last bottle, that card payment is gone everywhere, SEO (titles, structured data, sitemap, robots, favicon), the security headers, the fixed login and its guessing limit, every admin page, the form-token protection, product editing with photos and new sizes, changing a product's web address, the courier logo upload (and refusing files that are not pictures), cancelling and restocking, and CSV export.
 
 ## Files
 
@@ -122,10 +143,12 @@ There are 19 end-to-end tests. They run on a temporary database, so your real da
 - `admin.py`: the admin panel
 - `config.py`: where the data is kept, and the fixed admin login (hash only)
 - `set_admin_password.py`: changes the admin password
-- `store.py`: the database (and the one-time update of an older database)
+- `store.py`: the database: SQLite on your computer, Postgres (Neon) online, and the one-time update of an older database
+- `media.py`: where uploaded pictures are kept (Vercel Blob online)
+- `vercel.json`: Vercel settings (film frames are served by the CDN only, cache times)
 - `notify.py`: e-mails
 - `texts.py`: every default wording on the site, including the FAQ and the Google titles
 - `catalog.py`: the starting products, copied into the database on first run
-- `templates/admin/`, `static/css/admin.css` and `static/js/admin.js`: the admin's pages, look and buttons
-- `static/js/shop.js` and `static/css/shop.css`: the bag, the order boxes and checkout
+- `templates/admin/`, `public/static/css/admin.css` and `public/static/js/admin.js`: the admin's pages, look and buttons
+- `public/static/js/shop.js` and `public/static/css/shop.css`: the bag, the order boxes and checkout
 - `tools/build_media.py`: makes the film frames from your videos

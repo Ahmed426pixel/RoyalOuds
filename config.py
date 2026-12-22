@@ -1,6 +1,10 @@
 """Server settings. Everything a shop owner changes (names, prices, text, WhatsApp, e-mail, payments, SEO) is in the
 admin panel at /admin, not here. These say where the data is kept, and hold the admin login.
 
+Online on Vercel, two settings come from the project's connected stores and need nothing from you:
+  DATABASE_URL              the Neon Postgres database (set when you connect Neon); without it, data/royalouds.db
+  BLOB_READ_WRITE_TOKEN     the Vercel Blob store for uploaded pictures (set when you connect Blob)
+
 Optional environment variables (they win over the values below):
   ROYALOUDS_DATA            folder for the database and the secret key (default: the data folder next to this file)
   ROYALOUDS_SECRET          secret used to sign cookies (default: made once and kept in data/secret.key)
@@ -15,6 +19,11 @@ DATA_DIR = os.environ.get("ROYALOUDS_DATA", os.path.join(HERE, "data"))
 DB_PATH = os.environ.get("ROYALOUDS_DB", os.path.join(DATA_DIR, "royalouds.db"))
 if not os.environ.get("ROYALOUDS_DB") and not os.path.exists(DB_PATH) and os.path.exists(os.path.join(DATA_DIR, "zarin.db")):
     DB_PATH = os.path.join(DATA_DIR, "zarin.db")     # the database from before the name change keeps working
+
+# Online: the Postgres database (Neon on Vercel sets DATABASE_URL; some setups call it POSTGRES_URL)
+DATABASE_URL = (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or "").strip()
+DB_TARGET = DATABASE_URL or DB_PATH
+ONLINE_READ_ONLY = bool(os.environ.get("VERCEL"))      # Vercel: the site's own folder cannot be written to
 
 # Login cookies are only sent over https unless this is switched off (python app.py switches it off for local testing).
 SECURE_COOKIES = os.environ.get("ROYALOUDS_SECURE_COOKIES", "1") != "0"

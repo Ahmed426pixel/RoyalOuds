@@ -7,20 +7,39 @@ from flask import Flask, render_template, request, jsonify, abort, g, url_for, r
 from markupsafe import Markup, escape
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-import config, catalog, store, texts, notify
+import config, catalog, media, store, texts, notify
 
 sys.modules.setdefault("app", sys.modules[__name__])   # so admin.py shares this module when run as a script
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("royalouds")
 
-app = Flask(__name__)
+# Pictures, scripts and the film frames live in public/static/: Vercel serves that folder straight from its CDN at
+# /static/..., and on your computer Flask serves the same folder at the same address. (A checkout that still has
+# them in static/ works too; then the site itself serves them.)
+app = Flask(__name__, static_folder=store.STATIC, static_url_path="/static")
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.jinja_env.trim_blocks = True
-os.makedirs(config.DATA_DIR, exist_ok=True)
-os.makedirs(os.path.join(app.static_folder, "uploads"), exist_ok=True)
+if config.ONLINE_READ_ONLY and not config.DATABASE_URL:
+    raise RuntimeError("No database: on Vercel, open the project → Storage → connect a Neon (Postgres) database, "
+                       "so DATABASE_URL is set, then redeploy. (Vercel cannot keep the site's SQLite file.)")
+if not config.ONLINE_READ_ONLY:
+    if not config.DATABASE_URL:
+        os.makedirs(config.DATA_DIR, exist_ok=True)
+    if not media.blob_ready():
+        os.makedirs(media.UPLOADS, exist_ok=True)
+
+with store.connect(config.DB_TARGET) as _c:
+    store.init(_c)
+    if os.environ.get("ROYALOUDS_SECRET"):
+        _secret = os.environ["ROYALOUDS_SECRET"]
+    elif config.DATABASE_URL:
+        _secret = store.secret_key(_c)                  # shared by every copy of the site online
+    else:
+        _secret = config.secret_key()
+
 app.config.update(
-    SECRET_KEY=config.secret_key(),
+    SECRET_KEY=_secret,
     MAX_CONTENT_LENGTH=25 * 1024 * 1024,            # admin photo uploads; public forms are limited below
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
@@ -29,15 +48,12 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30,
 )
 
-with store.connect(config.DB_PATH) as _c:
-    store.init(_c)
-
 
 # ---------------------------------------------------------------- per-request data
 
 def db():
     if "db" not in g:
-        g.db = store.connect(config.DB_PATH)
+        g.db = store.connect(config.DB_TARGET)
     return g.db
 
 
@@ -196,7 +212,10 @@ def asset(filename):
 
 @app.template_global()
 def img(path):
-    return url_for("static", filename=path) if path else ""
+    """A picture's address: uploads kept in Vercel Blob are stored as full https addresses already."""
+    if not path:
+        return ""
+    return path if path.startswith("https://") else url_for("static", filename=path)
 
 
 @app.template_global()
@@ -223,7 +242,7 @@ def page_html(body):
 @app.template_global()
 def courier():
     """The delivery company shown at checkout (Settings > Delivery): its name and its logo. The logo is the one
-    uploaded in Settings, or else a file named daewoo-fastex-logo.png (or .webp / .jpg) put in static/img/."""
+    uploaded in Settings, or else a file named daewoo-fastex-logo.png (or .webp / .jpg) put in public/static/img/."""
     s = S()
     logo = s.get("courier_logo") or ""
     if not logo:
@@ -305,7 +324,7 @@ def headers(r):
         # script cannot run even if some text ever slipped through. WhatsApp links are ordinary links.
         r.headers["Content-Security-Policy"] = (
             f"default-src 'self'; script-src 'self' 'nonce-{csp_nonce()}'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; "
+            "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; "
             "base-uri 'self'; form-action 'self'; frame-ancestors " + ("'none'" if request.path.startswith("/admin") else "'self'"))
     return r
 
