@@ -61,4 +61,27 @@
     };
     st.addEventListener('input', upd); sd.addEventListener('input', upd); upd();
   }
+
+  // pictures: big phone photos are made smaller in the browser before upload. Online (Vercel) one upload may be
+  // at most about 4 MB, and the site never uses more than 1600 pixels anyway.
+  document.querySelectorAll('input[type=file][accept*="image"]').forEach(inp => {
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0];
+      if (!f || f.size < 1200 * 1024 || !window.DataTransfer || !window.createImageBitmap) return;
+      try {
+        const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+        const png = inp.name === 'courier_logo', max = png ? 1200 : 2000;
+        const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        const type = png ? 'image/png' : 'image/jpeg';
+        const blob = await new Promise(r => c.toBlob(r, type, 0.88));
+        if (!blob || blob.size >= f.size) return;
+        const dt = new DataTransfer();
+        dt.items.add(new File([blob], f.name.replace(/\.[^.]+$/, '') + (png ? '.png' : '.jpg'), { type }));
+        inp.files = dt.files;
+      } catch (e) { /* keep the original file */ }
+    });
+  });
 })();
