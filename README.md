@@ -72,6 +72,11 @@ What to do once the site is online (no one can promise first place on Google; th
 5. Put the website link in your Instagram, Facebook and TikTok bios, and those links in **Settings → Google and social**.
 6. Ask happy customers for Google reviews, and share product links (each has its own page).
 
+## Films on phones, and reviews
+
+- **Computers** scroll through each film picture by picture. **Phones and tablets** play it by themselves as a video: `public/films/<product>-p.mp4` (upright) and `-w.mp4` (wide). `python tools/build_videos.py` makes them from the frames (needs ffmpeg and opencv-python). After replacing one, raise `FILMS_VERSION` in `app.py`. A product with a scroll film but no video still scrolls on phones.
+- **Reviews:** every product page has a Reviews section. A visitor's name and review show on the page straight away. In the admin, **Reviews** lists them all: change the name or text and press Save, or Delete. Links are refused, and one connection can post 5 an hour.
+
 ## Day to day
 
 - **New order:**
@@ -135,7 +140,7 @@ Back up the `data` folder and `public/static/uploads/` regularly. To update the 
     python -m pip install pytest
     python -m pytest -q tests
 
-There are 23 end-to-end tests. They run on a temporary database, so your real data is never touched (set `DATABASE_URL` to an empty Postgres database to run them on Postgres). They cover the bag, checkout, cash on delivery, bank transfer and its WhatsApp screenshot button, cash-on-delivery limits, stock and two customers racing for the last bottle, that card payment is gone everywhere, SEO (titles, structured data, sitemap, robots, favicon), the security headers, the fixed login and its guessing limit, every admin page, the form-token protection, product editing with photos and new sizes, changing a product's web address, the courier logo upload (and refusing files that are not pictures), cancelling and restocking, and CSV export.
+There are 25 end-to-end tests. They run on a temporary database, so your real data is never touched (set `DATABASE_URL` to an empty Postgres database to run them on Postgres). They cover the bag, checkout, cash on delivery, bank transfer and its WhatsApp screenshot button, cash-on-delivery limits, stock and two customers racing for the last bottle, that card payment is gone everywhere, SEO (titles, structured data, sitemap, robots, favicon), the security headers, the fixed login and its guessing limit, every admin page, the form-token protection, product editing with photos and new sizes, changing a product's web address, the courier logo upload (and refusing files that are not pictures), cancelling and restocking, and CSV export.
 
 ## Files
 

@@ -21,7 +21,7 @@
 </div>
 
 <section class="film film-pdp{% if a.upright %} upright{% endif %}" id="film" aria-label="{{ a.name }}" style="--oil:{{ a.oil }}"
-  data-film data-mode="pdp" data-base="{{ film.base }}" data-n="{{ film.n }}" data-pn="{{ film.pn }}" data-ar="{{ film.ar }}" data-end=".8">
+  data-film data-mode="pdp" data-base="{{ film.base }}" data-video="{{ film.video }}" data-v="{{ film.v }}" data-n="{{ film.n }}" data-pn="{{ film.pn }}" data-ar="{{ film.ar }}" data-end=".8">
   <div class="stage">
     <div class="space"><div class="plane"><canvas></canvas><i class="glare"></i></div></div>
     <div class="shade" aria-hidden="true"></div>
@@ -92,6 +92,8 @@
 </section>
 {% endif %}
 
+{% include "_reviews.html" %}
+
 {% if nxt.slug != a.slug %}
 <section class="next" aria-label="{{ t('pdp.next') }}">
   <a class="next-card" href="{{ url_for('attar', slug=nxt.slug) }}" style="--oil:{{ nxt.oil }}" data-depth>
@@ -99,7 +101,7 @@
     <span class="next-say">
       <span class="lbl">{{ t('pdp.next') }} <i class="sep"></i> Nº {{ nxt.no|no2 }}</span>
       <b>{{ nxt|nm }}</b>
-      <span class="next-go lbl">{{ t('common.scroll_film') if nxt.film else t('shop.details') }} {% include "_arrow.html" %}</span>
+      <span class="next-go lbl">{% if nxt.film %}<span class="w-scr">{{ t('common.scroll_film') }}</span><span class="w-vid">{{ t('common.watch_film') }}</span>{% else %}{{ t('shop.details') }}{% endif %} {% include "_arrow.html" %}</span>
     </span>
   </a>
   <ul class="strip">

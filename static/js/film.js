@@ -9,7 +9,10 @@
    moves aside (or dims, on phones) and the details (.land) come up beside it.
 
    Phones and upright screens get upright pictures (p-001.jpg ... p-120.jpg, every second frame of the film);
-   wide screens get d-001.jpg ... d-240.jpg. Computers without a graphics chip get the same motion in 2D. */
+   wide screens get d-001.jpg ... d-240.jpg. Computers without a graphics chip get the same motion in 2D.
+
+   Phones and tablets do not scroll through the film at all: there it plays by itself, as a video (see Movie below).
+   base.html puts the class "vid" on the page for them. */
 (() => {
   const Z = window.RoyalOuds, D = document, R = D.documentElement;
   if (!Z) return;
@@ -237,20 +240,120 @@
     }
   }
 
-  const films = [...D.querySelectorAll('[data-film]')].map(s => new Film(s));
+  /* Phones and tablets: the same section, one screen tall, with the film playing by itself in it (muted, inline).
+     The home film loops. A product's film plays once, then its details come up over the last picture, with a button
+     to watch again. Should the phone refuse to start it (iPhone's Low Power Mode does), a play button waits in the
+     middle and the first touch anywhere starts it too. If there is no video for a film, it falls back to scrolling. */
+  const ICON = {
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M9 6.5v11l9-5.5z"/></svg>',
+    again: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7M7.6 3.6v3.9h3.9"/></svg>'
+  };
+  class Movie {
+    constructor(sec, fail) {
+      this.sec = sec; this.mode = sec.dataset.mode; this.t0 = 0; this.iv = 0; this.held = false; this.done = false; this.seen = true; this.state = '';
+      this.plane = sec.querySelector('.plane'); this.shade = sec.querySelector('.shade');
+      this.caps = [...sec.querySelectorAll('.cap')].map(el => {
+        const d = el.dataset, own = d.va !== undefined;
+        return { el, a: own ? +d.va : (+d.a - 1) / 24, b: own ? +d.vb : +d.b / 24, on: false };
+      });
+      const v = this.v = D.createElement('video');
+      v.muted = v.defaultMuted = true; v.playsInline = true; v.preload = 'auto'; v.loop = this.mode === 'house'; v.tabIndex = -1;
+      for (const a of ['muted', 'playsinline', 'webkit-playsinline', 'disablepictureinpicture', 'disableremoteplayback']) v.setAttribute(a, '');
+      v.setAttribute('aria-hidden', 'true');
+      sec.querySelector('canvas').remove();
+      this.plane.prepend(v);
+      const b = this.btn = D.createElement('button');
+      b.type = 'button'; b.className = 'vctl';
+      b.addEventListener('click', () => {
+        if (this.done) { this.done = false; this.held = false; v.currentTime = 0; this.play(); }
+        else if (v.paused) { this.held = false; this.play(); }
+        else { this.held = true; v.pause(); }
+      });
+      sec.querySelector('.stage').appendChild(b);
+      v.addEventListener('ended', () => { this.done = true; });
+      this.first = new Promise(res => {
+        v.addEventListener('loadeddata', () => res(), { once: true });
+        v.addEventListener('playing', () => res(), { once: true });
+        v.addEventListener('error', () => { if (!this.dead) { this.dead = true; v.remove(); b.remove(); this.plane.prepend(D.createElement('canvas')); fail(this); } res(); });
+        setTimeout(res, 5000);                                  // a slow connection still gets in, to the first picture
+      });
+      this.pick();
+      addEventListener('resize', () => this.pick());
+      new IntersectionObserver(es => { this.seen = es[es.length - 1].isIntersecting; this.sync(); }, { threshold: .2 }).observe(sec);
+      const back = () => this.sync();
+      D.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
+      for (const e of ['touchend', 'click']) D.addEventListener(e, ev => { if (this.refused && !b.contains(ev.target)) this.play(); }, { passive: true });
+      this.play();
+    }
+    /* the upright film on an upright screen, the wide one on a wide screen; turning the phone keeps the place */
+    pick() {
+      const shape = innerWidth / innerHeight < .85 ? 'p' : 'w', v = this.v, ds = this.sec.dataset;
+      if (this.dead || shape === this.shape) return;
+      const at = this.shape ? v.currentTime : 0, turned = !!this.shape;
+      this.shape = shape;
+      if (shape === 'p') v.poster = `${ds.base}/p-001.jpg`; else if (+ds.ar > 1) v.poster = `${ds.base}/d-001.jpg`; else v.removeAttribute('poster');
+      v.src = `${ds.video}-${shape}.mp4?v=${ds.v}`;
+      if (turned) {
+        v.addEventListener('loadedmetadata', () => { v.currentTime = this.done ? Math.max(0, v.duration - .05) : at; }, { once: true });
+        if (!this.done) this.sync(); else v.load();
+      }
+    }
+    play() {
+      const p = this.v.play();
+      if (p) p.then(() => { this.refused = false; }, e => { if (e && e.name === 'NotAllowedError') this.refused = true; });
+    }
+    sync() {                                                     // off the screen the film rests, and goes on when it is back
+      if (this.dead || this.done) return;
+      if (!this.seen || D.hidden) this.v.pause(); else if (!this.held && !this.refused && this.v.paused) this.play();
+    }
+    start() { this.t0 = performance.now(); if (!this.refused && this.v.currentTime > .15) this.v.currentTime = 0; }
+    tick(now) {
+      const r = this.sec.getBoundingClientRect();
+      R.classList.toggle('on-film', r.top <= 2 && r.bottom > innerHeight * .6);
+      if (this.dead || !this.t0 || r.bottom < -60) return;
+      if (this.iv < 1) { this.iv = Math.min(1, (now - this.t0) / 900); this.plane.style.opacity = this.iv.toFixed(3); }
+      const v = this.v, t = v.currentTime, end = this.done && this.mode === 'pdp';
+      for (const c of this.caps) {
+        const on = !end && t >= c.a && t < c.b;
+        if (on !== c.on) { c.on = on; c.el.classList.toggle('live', on); }
+      }
+      this.sec.classList.toggle('landed', end);
+      this.sec.classList.toggle('moved', end || scrollY > 30);
+      if (this.shade) this.shade.style.opacity = end ? .62 : 0;
+      const s = end ? 'again' : (this.refused || this.held) && v.paused ? 'play' : 'pause';
+      if (s !== this.state) {
+        this.state = s; this.btn.innerHTML = ICON[s];
+        this.btn.setAttribute('aria-label', { again: 'Watch the film again', play: 'Play the film', pause: 'Pause the film' }[s]);
+      }
+      this.btn.classList.toggle('big', s === 'play' && !!this.refused);
+    }
+  }
+
+  const VID = R.classList.contains('vid') && 'IntersectionObserver' in window;
+  if (!VID) R.classList.remove('vid');
+  const films = [...D.querySelectorAll('[data-film]')].map(s => VID && s.dataset.video ? new Movie(s, m => {
+    R.classList.remove('vid');                                  // no video for this film: scroll through its pictures instead
+    const f = films[films.indexOf(m)] = new Film(s);
+    if (opened) f.t0 = performance.now(); else wait(f);
+  }) : new Film(s));
   if (!films.length) return;
 
   /* the loader waits for the first film's first pictures (a coarse pass through the whole film) */
-  const lead = films[0], fill = D.getElementById('ldFill'), pc = D.getElementById('ldPc');
+  const fill = D.getElementById('ldFill'), pc = D.getElementById('ldPc');
   let shown = 0, target = 0, opened = false;
-  lead.onprog = p => { target = Math.max(target, p); };
   const open = () => {
     if (opened) return; opened = true;
     R.classList.add('loaded');
-    setTimeout(() => { films.forEach(f => f.t0 = performance.now()); Z.ready(); }, reduce ? 0 : 380);
+    setTimeout(() => { films.forEach(f => f.start ? f.start() : f.t0 = performance.now()); Z.ready(); }, reduce ? 0 : 380);
   };
-  lead.set.coarse.then(() => { target = 1; });
-  setTimeout(() => lead.set.first.then(() => { target = 1; }), 6000);       // a slow connection still gets in
+  function wait(lead) {
+    if (lead.v) { target = .7; lead.first.then(() => { if (!lead.dead) target = 1; }); return; }
+    lead.onprog = p => { target = Math.max(target, p); };
+    lead.set.coarse.then(() => { target = 1; });
+    setTimeout(() => lead.set.first.then(() => { target = 1; }), 6000);     // a slow connection still gets in
+  }
+  wait(films[0]);
   let last = performance.now();
   Z.tick(now => {
     const dt = Math.min(.1, (now - last) / 1000) || .016; last = now;

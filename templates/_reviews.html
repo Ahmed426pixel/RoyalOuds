@@ -1,0 +1,25 @@
+<section class="reviews" id="reviews" aria-labelledby="revTitle" style="--oil:{{ a.oil }}">
+  <div class="rev-in">
+    <div class="rev-side">
+      <p class="lbl" data-depth>{{ t('rev.label') }}</p>
+      <h2 class="h2" id="revTitle" data-depth>{{ t('rev.title', name=a.name) }}</h2>
+      <form class="rev-form" id="reviewForm" novalidate data-product="{{ a.slug }}" data-sending="{{ t('rev.sending') }}" data-thanks="{{ t('rev.thanks') }}" data-error="{{ t('rev.error') }}">
+        <h3 class="lbl">{{ t('rev.form') }}</h3>
+        <label class="f"><span>{{ t('rev.name') }}</span><input name="name" autocomplete="name" maxlength="60" required aria-describedby="revErrName"><em class="err" id="revErrName" data-for="name"></em></label>
+        <label class="f"><span>{{ t('rev.body') }}</span><textarea name="review" rows="4" maxlength="1000" required aria-describedby="revErrBody"></textarea><em class="err" id="revErrBody" data-for="review"></em></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="enq-actions"><button class="btn" type="submit"><span>{{ t('rev.submit') }}</span>{% include "_arrow.html" %}</button></div>
+        <p class="rev-note">{{ t('rev.public') }}</p>
+        <p class="enq-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="rev-main">
+      <p class="rev-empty"{% if reviews %} hidden{% endif %}>{{ t('rev.empty') }}</p>
+      <ul class="rev-list" id="reviewList">
+        {% for r in reviews %}<li{% if loop.index > 6 %} class="rest" hidden{% endif %}><p class="rev-body">{{ r.body }}</p><p class="rev-by"><b>{{ r.name }}</b><time>{{ r.created|day }}</time></p></li>
+        {% endfor %}
+      </ul>
+      {% if reviews|length > 6 %}<button class="plain rev-more" type="button" id="reviewMore">{{ t('rev.more') }} ({{ reviews|length }})</button>{% endif %}
+    </div>
+  </div>
+</section>

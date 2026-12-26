@@ -451,6 +451,55 @@ def test_admin_orders_cancel_restocks():
     db.close()
 
 
+def test_phone_films(c):
+    home = c.get("/").get_data(as_text=True)
+    assert 'data-video="/films/house"' in home and home.count("data-va=") == 9
+    assert 'data-video="/films/oud-kinam"' in c.get("/attar/oud-kinam").get_data(as_text=True)
+    for slug in ["house"] + [p["slug"] for p in store.products(con())]:
+        for shape in "pw":
+            r = c.get(f"/films/{slug}-{shape}.mp4", headers={"Range": "bytes=0-99"})     # iPhones ask for pieces
+            assert r.status_code == 206 and len(r.data) == 100 and r.mimetype == "video/mp4", (slug, shape)
+    assert c.get("/films/../app.py").status_code == 404 and c.get("/films/none.mp4").status_code == 404
+
+
+def test_reviews(c):
+    post = lambda **k: c.post("/api/review", json={**dict(product="oud-kinam", name="Bilal", review="Deep and warm.\n\nLasts all day."), **k})
+    page = lambda s="oud-kinam": A.test_client().get(f"/attar/{s}").get_data(as_text=True)
+    assert "Be the first" in page() and 'class="rev-empty" hidden' not in page()
+    assert c.post("/api/review", data=dict(product="oud-kinam", name="x", review="y")).status_code == 415
+    assert set(post(name=" ", review="").get_json()["errors"]) == {"name", "review"}
+    assert post(review="buy at www.spam.com").status_code == 422 and post(review="x" * 1001).status_code == 422
+    assert post(product="nope").status_code == 404 and post(website="bot").status_code == 422
+    assert c.post("/api/review", json=["x"]).status_code == 404
+    r = post(name="Bilal <script>alert(1)</script>")
+    assert r.status_code == 200 and r.get_json()["review"]["name"].startswith("Bilal")
+    assert post(name="Bilal <script>alert(1)</script>").status_code == 409                # the same one twice
+    html = page()
+    assert "Lasts all day." in html and "<script>alert(1)" not in html and "&lt;script&gt;alert(1)" in html
+    assert 'class="rev-empty" hidden' in html and "Lasts all day." not in page("sandal-oud")
+    for i in range(4):
+        assert post(name=f"Guest {i}", review="Very good. I liked it.").status_code == 200
+    assert post(name="Guest 9").status_code == 429
+    # the admin can edit and delete; nobody else can
+    rid = store.reviews(con())[-1]["id"]
+    assert c.get("/admin/reviews").status_code == 302
+    c.post(f"/admin/reviews/{rid}", data=dict(action="delete"))
+    assert len(store.reviews(con())) == 5
+    ad = admin_client()
+    assert ad.post(f"/admin/reviews/{rid}", data=dict(action="delete")).status_code == 302 and len(store.reviews(con())) == 5
+    tok = csrf(ad, "/admin/reviews")
+    ad.post(f"/admin/reviews/{rid}", data=dict(csrf=tok, name="Bilal A.", body="Deep, warm and long."))
+    html = page()
+    assert "Bilal A." in html and "Deep, warm and long." in html and "Lasts all day." not in html
+    ad.post(f"/admin/reviews/{rid}", data=dict(csrf=tok, name="", body=""))
+    assert "Deep, warm and long." in page()
+    pid = store.reviews(con())[0]["product_id"]
+    assert ad.post(f"/admin/reviews/{rid}", data=dict(csrf=tok, action="delete", back=str(pid))).location.endswith(f"product={pid}")
+    assert "Bilal A." not in page() and len(store.reviews(con())) == 4
+    assert "Guest 1" in ad.get(f"/admin/reviews?product={pid}").get_data(as_text=True)
+    con().execute("DELETE FROM reviews")
+
+
 def test_uploads_go_to_vercel_blob(monkeypatch):
     """Online, uploaded pictures are kept in Vercel Blob (the site's own folder cannot be written there)."""
     import vercel.blob.sync as vb

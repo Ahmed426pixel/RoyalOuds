@@ -9,24 +9,24 @@
   <p class="lbl ld-pc"><span id="ldPc">0</span></p>
 </div>
 
-<section class="film film-house" id="house" aria-label="The house film" data-film data-mode="house" data-base="{{ house.base }}" data-n="{{ house.n }}" data-pn="{{ house.pn }}" data-ar="{{ house.ar }}" data-end=".9">
+<section class="film film-house" id="house" aria-label="The house film" data-film data-mode="house" data-base="{{ house.base }}" data-video="{{ house.video }}" data-v="{{ house.v }}" data-n="{{ house.n }}" data-pn="{{ house.pn }}" data-ar="{{ house.ar }}" data-end=".9">
   <div class="stage">
     <div class="space"><div class="plane"><canvas></canvas><i class="glare"></i></div></div>
     <div class="shade" aria-hidden="true"></div>
     <div class="caps">
-      <div class="cap cap-intro" data-a="1" data-b="20">
+      <div class="cap cap-intro" data-a="1" data-b="20" data-va="0" data-vb="2.9">
         <p class="lbl">{{ t('home.hero_label1') }} <i class="sep"></i> {{ t('home.hero_label2') }}</p>
         <h1 class="hero-title"><span>{{ tr('home.hero_line1') }}</span><span>{{ tr('home.hero_line2') }}</span></h1>
         <p class="hero-sub">{{ t('home.hero_sub') }}</p>
       </div>
       {% for s in scenes %}
-      <a class="cap cap-scene" href="{{ url_for('attar', slug=s.p.slug) }}" data-a="{{ [s.a, 23]|max }}" data-b="{{ s.b if not s.last else 228 }}" style="--oil:{{ s.p.oil }}">
+      <a class="cap cap-scene" href="{{ url_for('attar', slug=s.p.slug) }}" data-a="{{ [s.a, 23]|max }}" data-b="{{ s.b if not s.last else 228 }}" data-va="{{ s.va }}" data-vb="{{ s.vb }}" style="--oil:{{ s.p.oil }}">
         <span class="lbl">Nº {{ s.p.no|no2 }} <i class="sep"></i> {{ s.p.kind }}</span>
         <b class="scene-name">{{ s.p|nm }}</b>
-        <span class="scene-go lbl">{{ t('common.scroll_film') }} {% include "_arrow.html" %}</span>
+        <span class="scene-go lbl"><span class="w-scr">{{ t('common.scroll_film') }}</span><span class="w-vid">{{ t('common.watch_film') }}</span> {% include "_arrow.html" %}</span>
       </a>
       {% endfor %}
-      <div class="cap cap-end" data-a="229" data-b="260">
+      <div class="cap cap-end" data-a="229" data-b="260" data-va="{{ video_end[0] }}" data-vb="{{ video_end[1] }}">
         <p class="lbl">{{ t('home.end_label') }}</p>
         <p class="end-title">{{ tr('home.end_title') }}</p>
       </div>
@@ -54,7 +54,7 @@
       <ul class="ring" id="ring">
         {% for p in attars %}
         <li class="card" style="--oil:{{ p.oil }}" data-i="{{ loop.index0 }}">
-          <a href="{{ url_for('attar', slug=p.slug) }}" aria-label="{{ p.name }}, {{ p.kind }}, {{ p.price|money }}. {{ t('common.scroll_film') }}">
+          <a href="{{ url_for('attar', slug=p.slug) }}" aria-label="{{ p.name }}, {{ p.kind }}, {{ p.price|money }}">
             <span class="card-img"><img src="{{ img(p.img_card_sm) }}" srcset="{{ img(p.img_card_sm) }} 480w, {{ img(p.img_card) }} 900w" sizes="(max-width: 700px) 70vw, 30vw" alt="{{ p.name }} in its crystal flacon" width="900" height="1200" decoding="async" {% if loop.index > 3 %}loading="lazy"{% endif %}></span>
             <i class="card-beam" aria-hidden="true"></i>
             <span class="card-no lbl">Nº {{ p.no|no2 }}</span>
@@ -69,7 +69,7 @@
         <p class="lbl">{{ p.kind }} <i class="sep"></i> {{ p.size }}{% if p.edition %} <i class="sep"></i> {{ t('common.edition_of', n=p.edition) }}{% endif %}</p>
         <h3 class="ci-name">{{ p|nm }}</h3>
         <p class="ci-line">{{ p.line }}</p>
-        <p class="ci-buy"><span class="price">{% if p.multi_price %}{{ t('pdp.from') }} {% endif %}{{ p.price|money }}</span><a class="btn" href="{{ url_for('attar', slug=p.slug) }}" tabindex="-1"><span>{{ t('common.scroll_film') if p.film else t('shop.details') }}</span>{% include "_arrow.html" %}</a></p>
+        <p class="ci-buy"><span class="price">{% if p.multi_price %}{{ t('pdp.from') }} {% endif %}{{ p.price|money }}</span><a class="btn" href="{{ url_for('attar', slug=p.slug) }}" tabindex="-1">{% if p.film %}<span class="w-scr">{{ t('common.scroll_film') }}</span><span class="w-vid">{{ t('common.watch_film') }}</span>{% else %}<span>{{ t('shop.details') }}</span>{% endif %}{% include "_arrow.html" %}</a></p>
       </div>
       {% endfor %}
     </div>
