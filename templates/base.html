@@ -47,6 +47,9 @@
   /* phones and laptops with little memory or few cores get the lighter version of every effect */
   var n=navigator,c=n.hardwareConcurrency||8,m=n.deviceMemory||8,low=c<=2||m<=2||(c<=4&&m<=4&&/Android/i.test(n.userAgent))||(n.connection&&n.connection.saveData);
   if(low)h.classList.add('lite');
+  /* phones and tablets: the films play by themselves as videos. Laptops and desktops (touch screens too) scroll them */
+  var u=n.userAgent;
+  if(/Android|iPhone|iPad|iPod|Mobile/i.test(u)||(/Macintosh/.test(u)&&n.maxTouchPoints>1)||matchMedia('(hover: none) and (pointer: coarse)').matches)h.classList.add('vid');
   try{if(sessionStorage.getItem('zveil')){h.classList.add('veiled');sessionStorage.removeItem('zveil')}}catch(e){}
 })();
 </script>
