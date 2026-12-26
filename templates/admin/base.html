@@ -22,6 +22,7 @@
         <a href="{{ url_for('admin.craft') }}" class="{{ 'on' if ep == 'admin.craft' }}">Craft section</a>
         <a href="{{ url_for('admin.pages') }}" class="{{ 'on' if ep == 'admin.pages' }}">Policy pages</a>
         <a href="{{ url_for('admin.enquiries') }}" class="{{ 'on' if ep.startswith('admin.enquir') }}">Viewing requests {% if new_enq %}<b>{{ new_enq }}</b>{% endif %}</a>
+        <a href="{{ url_for('admin.reviews') }}" class="{{ 'on' if ep.startswith('admin.review') }}">Reviews</a>
         <a href="{{ url_for('admin.settings') }}" class="{{ 'on' if ep.startswith('admin.settings') }}">Settings</a>
       </nav>
       <div class="foot">
