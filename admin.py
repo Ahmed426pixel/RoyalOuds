@@ -664,6 +664,38 @@ def test_email():
 
 # ---------------------------------------------------------------- viewing requests
 
+# ---------------------------------------------------------------- customer reviews
+
+@bp.get("/reviews")
+@login_required
+def reviews():
+    ps = store.products(db(), active_only=False)
+    pid = request.args.get("product", "")
+    pid = int(pid) if pid.isdigit() and len(pid) < 10 else None
+    return render_template("admin/reviews.html", rows=store.reviews(db(), pid, 500), products=ps, pid=pid)
+
+
+@bp.post("/reviews/<int:rid>")
+@login_required
+def review_update(rid):
+    back = request.form.get("back", "")
+    back = redirect(url_for("admin.reviews", product=back if back.isdigit() else None))
+    if not db().execute("SELECT 1 FROM reviews WHERE id=?", (rid,)).fetchone():
+        flash("That review no longer exists.", "err")
+        return back
+    if request.form.get("action") == "delete":
+        db().execute("DELETE FROM reviews WHERE id=?", (rid,))
+        flash("Review deleted.", "ok")
+        return back
+    name, body = store.clean_review(request.form.get("name"), request.form.get("body"))
+    if not name or not body or len(name) > store.REVIEW_NAME or len(body) > store.REVIEW_BODY:
+        flash(f"Not saved: a review needs a name (up to {store.REVIEW_NAME} characters) and text (up to {store.REVIEW_BODY}).", "err")
+        return back
+    db().execute("UPDATE reviews SET name=?, body=?, edited=? WHERE id=?", (name, body, time.time(), rid))
+    flash("Review saved.", "ok")
+    return back
+
+
 @bp.get("/enquiries")
 @login_required
 def enquiries():

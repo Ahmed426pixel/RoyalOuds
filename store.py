@@ -275,6 +275,10 @@ CREATE TABLE IF NOT EXISTS order_items(
 CREATE TABLE IF NOT EXISTS enquiries(
     id INTEGER PRIMARY KEY, created REAL, name TEXT, phone TEXT, email TEXT, attar TEXT, message TEXT, ip TEXT,
     handled INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS reviews(
+    id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    created REAL NOT NULL, edited REAL, name TEXT NOT NULL, body TEXT NOT NULL, ip TEXT);
+CREATE INDEX IF NOT EXISTS reviews_product ON reviews(product_id, created);
 CREATE INDEX IF NOT EXISTS orders_created ON orders(created);
 CREATE INDEX IF NOT EXISTS variants_product ON variants(product_id);
 """
@@ -691,3 +695,22 @@ def label(pairs, key):
 
 def method_label(key):
     return METHODS.get(key, "Card (no longer offered)" if key == "card" else (key or "").capitalize())
+
+
+# ---------------------------------------------------------------- customer reviews
+
+REVIEW_NAME, REVIEW_BODY = 60, 1000                              # the longest name and review, in characters
+
+
+def clean_review(name, body):
+    """A name on one line and a review with at most one empty line in a row, without invisible control characters."""
+    name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]", " ", name or "")).strip()
+    body = re.sub(r"[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", (body or "").replace("\r\n", "\n"))
+    return name, re.sub(r"\n{3,}", "\n\n", body).strip()
+
+
+def reviews(con, product_id=None, limit=300):
+    """The newest reviews first: of one product, or of all of them (with the product's name and address)."""
+    where, args = ("WHERE r.product_id=? ", (product_id,)) if product_id else ("", ())
+    return con.execute("SELECT r.*, p.name AS product, p.slug AS slug FROM reviews r JOIN products p ON p.id=r.product_id "
+                       + where + "ORDER BY r.created DESC, r.id DESC LIMIT ?", (*args, limit)).fetchall()

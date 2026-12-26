@@ -84,6 +84,10 @@ for _i, _a in enumerate(ATTARS):
 # The house film on the home page: one scene from each film, in the order above (see tools/build_media.py).
 # a and b are the frames (1 to 240) where each product's name shows.
 HOUSE_SCENES = [(1, 37), (38, 71), (72, 105), (106, 139), (140, 173), (174, 207), (208, 240)]
+# The home film on phones and tablets (public/films/house-*.mp4, made by tools/build_videos.py) holds each scene longer.
+# Seconds between which each name shows, in the same order; then the closing line. The opening title shows until 2.9.
+HOUSE_VIDEO = [(3.1, 4.5), (4.75, 7.2), (7.5, 9.95), (10.25, 12.7), (13.0, 15.45), (15.75, 18.2), (18.5, 21.0)]
+HOUSE_VIDEO_END = (21.2, 23.6)
 
 CRAFT = [
     ("Gathered", "Flowers at first light, resin and wood from growers we have worked with for years.", "img/craft-1.webp"),

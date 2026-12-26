@@ -1,9 +1,9 @@
 """RoyalOuds: the public shop. The admin panel lives in admin.py and is mounted at /admin."""
 import json, logging, os, re, secrets, sys, time
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from flask import Flask, render_template, request, jsonify, abort, g, url_for, redirect, session
+from flask import Flask, render_template, request, jsonify, abort, g, url_for, redirect, send_from_directory, session
 from markupsafe import Markup, escape
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -329,9 +329,12 @@ def headers(r):
     return r
 
 
+FILMS_VERSION = "1"              # raise this when a film in public/films/ is replaced, so phones fetch the new one
+
+
 def film_data(folder, upright=False):
     """What the scroll-film engine needs to find a film's frames."""
-    return dict(base=url_for("static", filename=f"frames/{folder}"), n=240, pn=120, ar=(9 / 16 if upright else 16 / 9))
+    return dict(base=url_for("static", filename=f"frames/{folder}"), video=f"/films/{folder}", v=FILMS_VERSION, n=240, pn=120, ar=(9 / 16 if upright else 16 / 9))
 
 
 # ---------------------------------------------------------------- what Google reads (structured data)
@@ -416,9 +419,9 @@ def home():
     for i, (a, b) in enumerate(catalog.HOUSE_SCENES):
         p = by_slug(film_order[i]) if i < len(film_order) else None
         if p:
-            scenes.append(dict(a=a, b=b, p=p, last=(i == len(catalog.HOUSE_SCENES) - 1)))
+            scenes.append(dict(a=a, b=b, va=catalog.HOUSE_VIDEO[i][0], vb=catalog.HOUSE_VIDEO[i][1], p=p, last=(i == len(catalog.HOUSE_SCENES) - 1)))
     faq = faq_items()
-    return render_template("index.html", house=film_data("house"), scenes=scenes, craft=store.craft(S()),
+    return render_template("index.html", house=film_data("house"), scenes=scenes, video_end=catalog.HOUSE_VIDEO_END, craft=store.craft(S()),
                            count=f"{len(products()):02d}", faq=faq, faq_ld=faq_ld(faq) if faq else None, list_ld=list_ld())
 
 
@@ -439,7 +442,13 @@ def attar(slug):
     i = ps.index(a)
     nxt, prv = ps[(i + 1) % len(ps)], ps[(i - 1) % len(ps)]
     return render_template("attar.html", a=a, film=film_data(a["film_dir"], a["upright"]) if a["film"] else None,
-                           nxt=nxt, prv=prv, ld=product_ld(a))
+                           nxt=nxt, prv=prv, ld=product_ld(a), reviews=store.reviews(db(), a["id"]))
+
+
+@app.get("/films/<path:name>")
+def film_file(name):
+    """The films phones play. Online, Vercel's CDN answers these addresses itself; this is for your own computer."""
+    return send_from_directory(os.path.join(store.HERE, "public", "films"), name, conditional=True, max_age=0)
 
 
 @app.get("/shop")
@@ -551,6 +560,48 @@ def enquiry():
                     f"Name: {name}\nPhone: {phone}\nEmail: {email}\nAttar: {attar or 'a selection'}\n\n{msg}\n\n"
                     f"{site_url('admin.enquiries')}\n")
     return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- customer reviews
+
+LINK = re.compile(r"https?:|www\.|\b[\w-]+\.(?:com|net|org|pk|info|xyz|biz)\b", re.I)
+
+
+@app.template_filter("day")
+def day(ts):
+    """A date as people in Pakistan would see it: 26 December 2026."""
+    d = datetime.fromtimestamp(ts, timezone(timedelta(hours=5)))
+    return f"{d.day} {d:%B %Y}"
+
+
+@app.post("/api/review")
+def api_review():
+    json_only()
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    if d.get("website"):                      # honeypot
+        return jsonify(ok=False, error=t("rev.error")), 422
+    a = by_slug(str(d.get("product") or ""))
+    if not a:
+        return jsonify(ok=False, error=t("rev.error")), 404
+    name, body = store.clean_review(str(d.get("name") or ""), str(d.get("review") or ""))
+    errors = {}
+    if len(name) < 2: errors["name"] = "Please enter your name."
+    elif len(name) > store.REVIEW_NAME: errors["name"] = f"Please keep your name under {store.REVIEW_NAME} characters."
+    elif LINK.search(name): errors["name"] = "Please leave links out."
+    if len(body) < 3: errors["review"] = "Please write a few words."
+    elif len(body) > store.REVIEW_BODY: errors["review"] = f"Please keep it under {store.REVIEW_BODY} characters."
+    elif LINK.search(body): errors["review"] = "Please leave links out."
+    if errors:
+        return jsonify(ok=False, errors=errors), 422
+    con, now, ip = db(), time.time(), client_ip()
+    with store.tx(con):                       # counted in the database, so the limit holds however many copies of the site run
+        if con.execute("SELECT 1 FROM reviews WHERE product_id=? AND name=? AND body=?", (a["id"], name, body)).fetchone():
+            return jsonify(ok=False, error="This review is already here. Thank you."), 409
+        if con.execute("SELECT COUNT(*) FROM reviews WHERE ip=? AND created>?", (ip, now - 3600)).fetchone()[0] >= 5:
+            return jsonify(ok=False, error="Too many reviews from this connection. Please try again in an hour."), 429
+        con.execute("INSERT INTO reviews(product_id,created,name,body,ip) VALUES(?,?,?,?,?)", (a["id"], now, name, body, ip))
+    return jsonify(ok=True, review=dict(name=name, body=body, day=day(now)))
 
 
 # ---------------------------------------------------------------- the bag
