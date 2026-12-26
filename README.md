@@ -43,7 +43,7 @@ Safety built in: a login lasts 12 hours; after 6 wrong tries from one connection
    - the WhatsApp number (already 0327 9619800)
    - your real e-mail (the one there now is a placeholder)
    - **The Daewoo Fastex logo**, either way:
-     - save the official logo as `static/img/daewoo-fastex-logo.png` (or `.webp` / `.jpg`) before uploading the site, or
+     - save the official logo as `public/static/img/daewoo-fastex-logo.png` (or `.webp` / `.jpg`) before uploading the site, or
      - upload it in **Settings → Delivery → Delivery company logo**.
 
      A PNG with a clear background looks best. The logo then replaces the truck icon and name everywhere. Until there is one, the name "Daewoo Fastex" is shown.
@@ -100,7 +100,7 @@ The site runs on Vercel as one Python function, with three free parts connected 
 - **a Neon Postgres database** for products, orders, settings and text (Vercel cannot keep files, so the SQLite file is only used on your computer)
 - **a Vercel Blob store** for pictures you upload in the admin (product photos, the courier logo)
 
-Pictures, scripts and film frames are in `static/`. While Vercel builds the site it copies that folder to `public/static/` (the `buildCommand` in `vercel.json`), so its CDN serves them at `/static/...` without waking the site's own code. There is nothing to move by hand.
+Pictures, scripts and film frames are in `public/static/`: Vercel serves them from its CDN at `/static/...` without waking the site's own code.
 
 Once:
 1. **Import the repo:** in Vercel, **Add New → Project**, pick the GitHub repo, keep the preset Vercel suggests (Flask / Python), and deploy.

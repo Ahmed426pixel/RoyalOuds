@@ -1,10 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "mkdir -p public/static && cp -R static/. public/static/",
   "functions": {
     "app.py": {
       "maxDuration": 30,
-      "excludeFiles": "{public/films/**,public/static/frames/**/*.jpg,static/frames/**/*.jpg,tests/**,tools/**,data/**,.venv/**,README.md}"
+      "excludeFiles": "{public/films/**,public/static/frames/**/*.jpg,tests/**,tools/**,data/**,.venv/**,README.md}"
     }
   },
   "headers": [
