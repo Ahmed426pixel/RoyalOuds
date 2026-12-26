@@ -1,0 +1,22 @@
+name: Move static to public/static
+on:
+  push:
+    branches: [royaleouds-speed]
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test -d static || exit 0
+          mkdir -p public
+          git mv static public/static
+          sed -i '/"buildCommand"/d; s#,static/frames/\*\*/\*.jpg##' vercel.json
+          sed -i 's#^Pictures, scripts and film frames are in `static/`.*#Pictures, scripts and film frames are in `public/static/`: Vercel serves them from its CDN at `/static/...` without waking the site'"'"'s own code.#; s#`static/img/daewoo#`public/static/img/daewoo#' README.md
+          git config user.name "Ahmed426pixel"
+          git config user.email "Ahmed426pixel@users.noreply.github.com"
+          git add -A
+          git commit -m "Move static to public/static, so the CDN serves it"
+          git push
