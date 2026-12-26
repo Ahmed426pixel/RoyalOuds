@@ -126,8 +126,16 @@
         await Promise.all(Array.from({ length: n }, async () => { while (j < ks.length) { await one(ks[j++]); done++; prog && prog(done / ks.length); } }));
       };
       s.first = one(0);
-      s.coarse = s.first.then(() => pool(coarse.slice(1), 6, p => this.onprog && this.onprog(p)));
-      s.coarse.then(() => pool(rest, lite ? 3 : 6));
+      s.coarse = s.first.then(() => pool(coarse.slice(1), lite ? 6 : 10, p => this.onprog && this.onprog(p)));
+      // then the rest, always the picture nearest to where the visitor is now, so the part on screen turns sharp first
+      const nearest = async () => {
+        while (rest.length) {
+          const at = this.set === s && this.lastF > 0 ? this.lastF + 3 : 0;
+          let b = 0; for (let i = 1; i < rest.length; i++) if (Math.abs(rest[i] - at) < Math.abs(rest[b] - at)) b = i;
+          await one(rest.splice(b, 1)[0]);
+        }
+      };
+      s.coarse.then(() => { for (let i = 0; i < (lite ? 4 : 10); i++) nearest(); });
     }
 
     /* pictures near the current one are decoded ahead, off the main thread, and kept ready to draw;

@@ -129,13 +129,13 @@ def main(src_dir):
 
 
 def write_film_list():
-    """public/static/frames/films.json: the folders that hold a whole film. The site reads it online, where the
+    """films.json: the folders that hold a whole film. The site reads it online, where the
     frames are served by the CDN and are not inside the site's own code."""
     import json
     d = os.path.join(STATIC, "frames")
     films = sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f, "d-001.jpg"))
                    and os.path.isfile(os.path.join(d, f, "p-001.jpg")))
-    with open(os.path.join(d, "films.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "films.json"), "w", encoding="utf-8") as f:
         json.dump(films, f, indent=1)
 
 

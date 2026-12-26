@@ -35,11 +35,11 @@ METHODS = {"cod": "Cash on delivery", "bank": "Bank transfer"}
 
 SETTING_DEFAULTS = {
     # store
-    "brand": "RoyalOuds",
+    "brand": "RoyaleOuds",
     "tagline": "Attar and oud, blended by hand",
     "currency": "Rs",
     "whatsapp": "923279619800",
-    "email": "orders@royalouds.example",
+    "email": "orders@royaleouds.example",
     "phone": "",
     "address": "Viewings by appointment only",
     "site_url": "",
@@ -59,7 +59,7 @@ SETTING_DEFAULTS = {
                      "original oud, pure oud oil, agarwood oil, oud perfume, oud for men, oud for women, attar for men, "
                      "luxury attar, perfume oil, Oud Kinam, Kinam oud, Oud Cambodi, Cambodian oud, Silani Oud, Ceylon Oud, "
                      "Sandal Oud, sandalwood attar, French Jasmine attar, jasmine attar, Iranian Zafran, saffron attar, "
-                     "zafran attar, best oud in Pakistan, oud Lahore, oud Karachi, oud Islamabad, oud gift, RoyalOuds, Royal Ouds, royal oud attar"),
+                     "zafran attar, best oud in Pakistan, oud Lahore, oud Karachi, oud Islamabad, oud gift, RoyaleOuds, Royale Ouds, royal oud attar"),
     "google_verification": "",
     "bing_verification": "",
     "instagram": "",
@@ -303,6 +303,28 @@ def init(con):
         upgrade(con)
     if not con.execute("SELECT 1 FROM settings WHERE key='v3'").fetchone():
         upgrade_name(con)
+    if not con.execute("SELECT 1 FROM settings WHERE key='v4'").fetchone():
+        upgrade_royale(con)
+
+
+def upgrade_royale(con):
+    """Once: RoyalOuds becomes RoyaleOuds (as in the domain, royaleouds.com) in the settings, the site text, the
+    policy pages and the products' own wording. Web addresses, the login and order numbers stay as they are."""
+    def fix(v):
+        v = v or ""
+        for a, b in (("RoyalOuds", "RoyaleOuds"), ("Royal Ouds", "Royale Ouds"), ("ROYALOUDS", "ROYALEOUDS"),
+                     ("ROYAL OUDS", "ROYALE OUDS"), ("royalouds.example", "royaleouds.example")):
+            v = v.replace(a, b)
+        return v
+    with tx(con):
+        for r in con.execute("SELECT key, value FROM settings").fetchall():
+            if r["key"] != "site_url" and fix(r["value"]) != (r["value"] or ""):
+                con.execute("UPDATE settings SET value=? WHERE key=?", (fix(r["value"]), r["key"]))
+        for r in con.execute("SELECT id, story, line, seo_title, seo_description FROM products").fetchall():
+            f = {k: fix(r[k]) for k in ("story", "line", "seo_title", "seo_description") if fix(r[k]) != (r[k] or "")}
+            if f:
+                con.execute(f"UPDATE products SET {', '.join(k + '=?' for k in f)} WHERE id=?", (*f.values(), r["id"]))
+        con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('v4','1')")
 
 
 def upgrade_name(con):
@@ -442,13 +464,13 @@ def page(s, key):
 
 # ---------------------------------------------------------------- products
 
-FILMS_LIST = os.path.join(STATIC, "frames", "films.json")
+FILMS_LIST = os.path.join(HERE, "films.json")
 
 
 @functools.lru_cache(maxsize=1)
 def _film_list():
-    """The film folders listed in public/static/frames/films.json (written by tools/build_media.py). Online, the
-    frames are served by the CDN and are not inside the site's own code, so this list says which films exist."""
+    """The film folders listed in films.json (written by tools/build_media.py). Online, the frames are served by the
+    CDN and are not inside the site's own code, so this list says which films exist."""
     try:
         with open(FILMS_LIST, encoding="utf-8") as f:
             return frozenset(json.load(f))
