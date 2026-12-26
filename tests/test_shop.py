@@ -589,3 +589,22 @@ def test_admin_enquiries_and_password():
     page = c.get("/admin/account").get_data(as_text=True)
     assert "owner" in page and "set_admin_password.py" in page
     db.close()
+
+
+def test_films_list_matches_the_frames():
+    """Online the site cannot see the frames (the CDN holds them) and reads films.json instead."""
+    frames = os.path.join(shop.app.static_folder, "frames")
+    assert set(store._film_list()) == {d for d in os.listdir(frames) if os.path.isdir(os.path.join(frames, d))}
+
+
+def test_site_works_when_the_cdn_holds_the_static_files(c, monkeypatch, tmp_path):
+    """As on Vercel: public/ is not next to the code."""
+    monkeypatch.setattr(store, "STATIC", str(tmp_path))
+    monkeypatch.setattr(shop.app, "static_folder", str(tmp_path))
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_SHA", "abcdef0123456789")
+    shop._stamp.cache_clear()
+    page = c.get("/attar/oud-kinam").get_data(as_text=True)
+    assert "data-film" in page and "css/site.css?v=6789" not in page and "?v=0123456789" in page
+    assert "data-film" in c.get("/").get_data(as_text=True)
+    assert c.get("/favicon.ico").headers["Location"].endswith("/static/favicon.ico")
+    shop._stamp.cache_clear()
