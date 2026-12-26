@@ -1,4 +1,4 @@
-# RoyalOuds: the shop and its admin panel
+# RoyaleOuds: the shop and its admin panel
 
 The scroll-film site, with a working shop behind it:
 
@@ -43,7 +43,7 @@ Safety built in: a login lasts 12 hours; after 6 wrong tries from one connection
    - the WhatsApp number (already 0327 9619800)
    - your real e-mail (the one there now is a placeholder)
    - **The Daewoo Fastex logo**, either way:
-     - save the official logo as `static/img/daewoo-fastex-logo.png` (or `public/static/img/...` after moving the folder) (or `.webp` / `.jpg`) before uploading the site, or
+     - save the official logo as `static/img/daewoo-fastex-logo.png` (or `.webp` / `.jpg`) before uploading the site, or
      - upload it in **Settings → Delivery → Delivery company logo**.
 
      A PNG with a clear background looks best. The logo then replaces the truck icon and name everywhere. Until there is one, the name "Daewoo Fastex" is shown.
@@ -68,7 +68,7 @@ What to do once the site is online (no one can promise first place on Google; th
 1. Buy the domain and put it in **Settings → Website address**.
 2. Add the site to **Google Search Console** (https://search.google.com/search-console), choose the **HTML tag** method, paste the tag in **Settings → Google and social**, save, press **Verify**, then submit `sitemap.xml` under **Sitemaps**.
 3. Do the same in **Bing Webmaster Tools**.
-4. Create a free **Google Business Profile** for RoyalOuds, with the website link and WhatsApp number.
+4. Create a free **Google Business Profile** for RoyaleOuds, with the website link and WhatsApp number.
 5. Put the website link in your Instagram, Facebook and TikTok bios, and those links in **Settings → Google and social**.
 6. Ask happy customers for Google reviews, and share product links (each has its own page).
 
@@ -100,7 +100,7 @@ The site runs on Vercel as one Python function, with three free parts connected 
 - **a Neon Postgres database** for products, orders, settings and text (Vercel cannot keep files, so the SQLite file is only used on your computer)
 - **a Vercel Blob store** for pictures you upload in the admin (product photos, the courier logo)
 
-Pictures, scripts and film frames are in `static/` (the site serves them itself). For faster films, move the folder once with `git mv static public/static`, commit and push: Vercel then serves it from its CDN at the same `/static/...` addresses. The site finds the files in either place.
+Pictures, scripts and film frames are in `static/`. While Vercel builds the site it copies that folder to `public/static/` (the `buildCommand` in `vercel.json`), so its CDN serves them at `/static/...` without waking the site's own code. There is nothing to move by hand.
 
 Once:
 1. **Import the repo:** in Vercel, **Add New → Project**, pick the GitHub repo, keep the preset Vercel suggests (Flask / Python), and deploy.
@@ -133,7 +133,7 @@ On your computer, everything you change lives in the `data` folder:
 
 Back up the `data` folder and `public/static/uploads/` regularly. To update the site's code, replace the other files and keep these two folders.
 
-**Updating from an older version:** an old `data/zarin.db` keeps working; the site renames Zarin to RoyalOuds in it once (new order numbers start with RO). The first time it starts, the site also updates the database once: Sandool becomes Sandal Oud (old links redirect), the card payment settings and Safepay keys are deleted, cash on delivery and bank transfer are both switched on, the WhatsApp number is set to 0327 9619800, and the old admin login is removed (the fixed login in `config.py` is used instead). Orders and products are kept.
+**Updating from an older version:** an old `data/zarin.db` keeps working; the site renames the shop to RoyaleOuds in it once (new order numbers start with RO). The first time it starts, the site also updates the database once: Sandool becomes Sandal Oud (old links redirect), the card payment settings and Safepay keys are deleted, cash on delivery and bank transfer are both switched on, the WhatsApp number is set to 0327 9619800, and the old admin login is removed (the fixed login in `config.py` is used instead). Orders and products are kept.
 
 ## Checking that everything works
 

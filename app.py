@@ -1,5 +1,5 @@
-"""RoyalOuds: the public shop. The admin panel lives in admin.py and is mounted at /admin."""
-import json, logging, os, re, secrets, sys, time
+"""RoyaleOuds: the public shop. The admin panel lives in admin.py and is mounted at /admin."""
+import functools, hashlib, json, logging, os, re, secrets, sys, time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -200,14 +200,27 @@ def no2(n):
     return f"{int(n):02d}"
 
 
+def _mtime(filename):
+    try:
+        return os.path.getmtime(os.path.join(app.static_folder, filename))
+    except OSError:
+        return 0
+
+
+@functools.lru_cache(maxsize=64)
+def _stamp(filename, mtime):
+    try:
+        with open(os.path.join(app.static_folder, filename), "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()[:10]
+    except OSError:
+        return "0"
+
+
 @app.template_global()
 def asset(filename):
-    """Static file URL with a version stamp, so browsers never keep serving an older copy of a script or stylesheet."""
-    try:
-        v = int(os.path.getmtime(os.path.join(app.static_folder, filename)))
-    except OSError:
-        v = 0
-    return url_for("static", filename=filename, v=v)
+    """Static file address with a stamp of its contents, so browsers can keep a script or stylesheet for good and
+    still get the new one the moment it changes."""
+    return url_for("static", filename=filename, v=_stamp(filename, _mtime(filename)))
 
 
 @app.template_global()
@@ -256,7 +269,7 @@ COURIER_LOGO_FILES = ("daewoo-fastex-logo.png", "daewoo-fastex-logo.webp", "daew
 
 @app.template_filter("brandmark")
 def brandmark(name):
-    """The store name with its last word in gold italic: Royal<em>Ouds</em> (a one-word name stays as it is)."""
+    """The store name with its last word in gold italic: Royale<em>Ouds</em> (a one-word name stays as it is)."""
     name = name or ""
     m = re.match(r"^(.*[a-z])([A-Z][a-z]+)$", name) or re.match(r"^(.+ )(\S+)$", name)
     if not m:
