@@ -195,9 +195,9 @@ def test_whatsapp_and_courier(c):
     assert "Send payment screenshot on WhatsApp" in page and "wa.me/923279619800?text=" in page and "screenshot" in page
 
 
-def test_brand_is_royalouds(c):
+def test_brand_is_royaleouds(c):
     home = c.get("/").get_data(as_text=True)
-    assert "Royal<em>Ouds</em>" in home and "Zarin" not in home and "ZARIN" not in home
+    assert "Royale<em>Ouds</em>" in home and "RoyalOuds |" not in home and "Zarin" not in home and "ZARIN" not in home
     assert "Zarin" not in c.get("/shop").get_data(as_text=True)
     add(c, "oud-kinam")
     j = c.post("/api/checkout", json=customer()).get_json()
@@ -210,11 +210,11 @@ def test_old_zarin_database_is_renamed():
         for k, v in (("brand", "Zarin"), ("order_prefix", "ZR"), ("email", "orders@zarin.example"),
                      ("text.hero.title", "Zarin, *by hand*")):
             db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", (k, v))
-        db.execute("DELETE FROM settings WHERE key='v3'")
+        db.execute("DELETE FROM settings WHERE key IN ('v3','v4')")
     store.init(db)
     s = store.all_settings(db)
-    assert s["brand"] == "RoyalOuds" and s["order_prefix"] == "RO" and s["email"] == "orders@royalouds.example"
-    assert db.execute("SELECT value FROM settings WHERE key='text.hero.title'").fetchone()[0] == "RoyalOuds, *by hand*"
+    assert s["brand"] == "RoyaleOuds" and s["order_prefix"] == "RO" and s["email"] == "orders@royaleouds.example"
+    assert db.execute("SELECT value FROM settings WHERE key='text.hero.title'").fetchone()[0] == "RoyaleOuds, *by hand*"
     with store.tx(db):
         db.execute("DELETE FROM settings WHERE key='text.hero.title'")
 
@@ -238,7 +238,7 @@ def test_bundled_courier_logo(c):
 
 def test_seo(c):
     home = c.get("/").get_data(as_text=True)
-    assert "<title>RoyalOuds | Buy Oud Oil &amp; Attar Online in Pakistan</title>" in home
+    assert "<title>RoyaleOuds | Buy Oud Oil &amp; Attar Online in Pakistan</title>" in home
     assert 'rel="canonical"' in home and 'property="og:image"' in home and 'name="keywords"' in home
     assert '"@type":"FAQPage"' in home and '"OnlineStore"' in home and '"ItemList"' in home
     assert "What is oud?" in home
@@ -249,7 +249,7 @@ def test_seo(c):
     assert "Disallow: /admin" in r and "Sitemap: http" in r
     sm = c.get("/sitemap.xml").get_data(as_text=True)
     assert "/attar/sandal-oud</loc>" in sm and "image:loc" in sm and "/shop</loc>" in sm
-    assert c.get("/favicon.ico").status_code == 200 and c.get("/site.webmanifest").get_json()["name"] == "RoyalOuds"
+    assert c.get("/favicon.ico").status_code == 200 and c.get("/site.webmanifest").get_json()["name"] == "RoyaleOuds"
     assert "noindex" in c.get("/checkout").headers.get("X-Robots-Tag", "noindex")
     assert c.get("/attar/sandool").status_code == 404 or c.get("/attar/sandool").status_code == 301
 
