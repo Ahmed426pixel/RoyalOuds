@@ -1,4 +1,4 @@
-/* RoyalOuds: seven oils, one crystal flacon.
+/* RoyaleOuds: seven oils, one crystal flacon.
    The palette is taken from the films: the umber dark of the stone niches, the candle-amber of the spotlight,
    the hammered silver of the cap. Each attar brings its own oil colour (--oil) for its glow and accents. */
 @font-face { font-family: "Bodoni Moda"; src: url(../fonts/bodoni.woff2) format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
@@ -494,3 +494,10 @@ em { font-style: italic; }
 @keyframes revin { from { opacity: 0; transform: translateY(-14px); } }
 @media (max-width: 899px) { .rev-in { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .f input, .f select, .f textarea { font-size: 16px; } }
+
+/* phones and tablets: the same look with less for the graphics chip to blend, so scrolling keeps its full speed */
+.vid [data-split] .w, .vid.js [data-depth] { will-change: auto; }
+.vid .card a { -webkit-box-reflect: unset; }
+.vid .card-beam { mix-blend-mode: normal; }
+.vid .strip img { filter: none; opacity: .6; transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.vid .strip .here img { opacity: 1; }
