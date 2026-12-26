@@ -212,8 +212,8 @@ def _stamp(filename, mtime):
     try:
         with open(os.path.join(app.static_folder, filename), "rb") as f:
             return hashlib.sha256(f.read()).hexdigest()[:10]
-    except OSError:
-        return "0"
+    except OSError:                                             # online the CDN holds these files, not this code:
+        return (os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("VERCEL_DEPLOYMENT_ID") or "0")[-10:]
 
 
 @app.template_global()
@@ -480,7 +480,9 @@ def robots():
 
 @app.get("/favicon.ico")
 def favicon():
-    return app.send_static_file("favicon.ico")
+    if os.path.isfile(os.path.join(app.static_folder, "favicon.ico")):
+        return app.send_static_file("favicon.ico")
+    return redirect("/static/favicon.ico", 308)                 # online the CDN holds it
 
 
 @app.get("/site.webmanifest")

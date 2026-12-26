@@ -42,9 +42,7 @@ Safety built in: a login lasts 12 hours; after 6 wrong tries from one connection
 1. Open **Settings** and check:
    - the WhatsApp number (already 0327 9619800)
    - your real e-mail (the one there now is a placeholder)
-   - **The Daewoo Fastex logo**, either way:
-     - save the official logo as `public/static/img/daewoo-fastex-logo.png` (or `.webp` / `.jpg`) before uploading the site, or
-     - upload it in **Settings → Delivery → Delivery company logo**.
+   - **The Daewoo Fastex logo:** upload the official logo in **Settings → Delivery → Delivery company logo**.
 
      A PNG with a clear background looks best. The logo then replaces the truck icon and name everywhere. Until there is one, the name "Daewoo Fastex" is shown.
    - your website address, once you have bought your domain

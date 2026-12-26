@@ -464,13 +464,13 @@ def page(s, key):
 
 # ---------------------------------------------------------------- products
 
-FILMS_LIST = os.path.join(STATIC, "frames", "films.json")
+FILMS_LIST = os.path.join(HERE, "films.json")
 
 
 @functools.lru_cache(maxsize=1)
 def _film_list():
-    """The film folders listed in public/static/frames/films.json (written by tools/build_media.py). Online, the
-    frames are served by the CDN and are not inside the site's own code, so this list says which films exist."""
+    """The film folders listed in films.json (written by tools/build_media.py). Online, the frames are served by the
+    CDN and are not inside the site's own code, so this list says which films exist."""
     try:
         with open(FILMS_LIST, encoding="utf-8") as f:
             return frozenset(json.load(f))
