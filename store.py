@@ -5,7 +5,7 @@ database (Neon), found through the DATABASE_URL setting; the same SQL runs on bo
 The first time the site starts it creates the tables and fills them from catalog.py, so the site looks exactly as
 before until you change things in the admin.
 """
-import functools, json, os, re, secrets, sqlite3, time
+import functools, hashlib, json, os, re, secrets, sqlite3, time
 from contextlib import contextmanager
 
 import catalog, texts
@@ -36,7 +36,7 @@ METHODS = {"cod": "Cash on delivery", "bank": "Bank transfer"}
 SETTING_DEFAULTS = {
     # store
     "brand": "RoyaleOuds",
-    "tagline": "Attar and oud, blended by hand",
+    "tagline": "Pure water-distilled ouds",
     "currency": "Rs",
     "whatsapp": "923279619800",
     "email": "orders@royaleouds.example",
@@ -58,7 +58,7 @@ SETTING_DEFAULTS = {
     "seo_keywords": ("oud, oud oil, oud attar, attar, attar in Pakistan, buy oud online in Pakistan, oud price in Pakistan, "
                      "original oud, pure oud oil, agarwood oil, oud perfume, oud for men, oud for women, attar for men, "
                      "luxury attar, perfume oil, Oud Kinam, Kinam oud, Oud Cambodi, Cambodian oud, Silani Oud, Ceylon Oud, "
-                     "Sandal Oud, sandalwood attar, French Jasmine attar, jasmine attar, Iranian Zafran, saffron attar, "
+                     "Indian Sandalwood, sandalwood oil, sandalwood attar, chandan attar, Sri Lankan oud, 3 ml oud, water distilled oud, pure oud without chemicals, French Jasmine attar, jasmine attar, Iranian Zafran, saffron attar, "
                      "zafran attar, best oud in Pakistan, oud Lahore, oud Karachi, oud Islamabad, oud gift, RoyaleOuds, Royale Ouds, royal oud attar"),
     "google_verification": "",
     "bing_verification": "",
@@ -262,7 +262,7 @@ CREATE TABLE IF NOT EXISTS redirects(old_slug TEXT PRIMARY KEY, product_id INTEG
 CREATE TABLE IF NOT EXISTS variants(
     id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     amount REAL NOT NULL, unit TEXT NOT NULL DEFAULT 'mg', price INTEGER NOT NULL, compare_at INTEGER,
-    stock INTEGER, position INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1);
+    stock INTEGER, position INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, price_usd INTEGER);
 CREATE TABLE IF NOT EXISTS orders(
     id INTEGER PRIMARY KEY, number TEXT UNIQUE NOT NULL, token TEXT NOT NULL, created REAL, updated REAL,
     status TEXT NOT NULL, method TEXT NOT NULL, payment TEXT NOT NULL,
@@ -277,7 +277,8 @@ CREATE TABLE IF NOT EXISTS enquiries(
     handled INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS reviews(
     id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    created REAL NOT NULL, edited REAL, name TEXT NOT NULL, body TEXT NOT NULL, ip TEXT);
+    created REAL NOT NULL, edited REAL, name TEXT NOT NULL, body TEXT NOT NULL, ip TEXT,
+    status TEXT NOT NULL DEFAULT 'pending', rating INTEGER, images TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS reviews_product ON reviews(product_id, created);
 CREATE INDEX IF NOT EXISTS orders_created ON orders(created);
 CREATE INDEX IF NOT EXISTS variants_product ON variants(product_id);
@@ -297,6 +298,7 @@ def init(con):
     for c in ("seo_title", "seo_description", "film_dir"):      # products table from an earlier version
         if c not in cols:
             con.execute(f"ALTER TABLE products ADD COLUMN {c} TEXT NOT NULL DEFAULT ''")
+    add_columns(con)
     if not con.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
         seed(con)
     if not con.execute("SELECT 1 FROM settings WHERE key='v2'").fetchone():
@@ -305,6 +307,89 @@ def init(con):
         upgrade_name(con)
     if not con.execute("SELECT 1 FROM settings WHERE key='v4'").fetchone():
         upgrade_royale(con)
+    if not con.execute("SELECT 1 FROM settings WHERE key='v5'").fetchone():
+        upgrade_prices(con)
+
+
+def add_columns(con):
+    """Columns that databases from before January 2027 do not have. Reviews already there wait for approval."""
+    want = [("variants", "price_usd", "INTEGER"), ("reviews", "status", "TEXT NOT NULL DEFAULT 'pending'"),
+            ("reviews", "rating", "INTEGER"), ("reviews", "images", "TEXT NOT NULL DEFAULT '[]'")]
+    have = {t: {r["name"] for r in con.execute(f"PRAGMA table_info({t})")} for t in ("variants", "reviews")}
+    if all(c in have[t] for t, c, _ in want):
+        return
+    with tx(con):                                               # one copy of the site at a time
+        for t, c, kind in want:
+            if c not in {r["name"] for r in con.execute(f"PRAGMA table_info({t})")}:
+                con.execute(f"ALTER TABLE {t} ADD COLUMN {c} {kind}")
+
+
+# The wording the seven products had before, as short hashes: only text nobody has changed in the admin is replaced.
+OLD_WORDS = {"french-jasmine": {"kind": "c354bea4b8", "line": "a820b0c779", "story": "1cc7868de1", "top": "8059fd3e41", "heart": "81fd812a9d", "base": "0df08af8b4", "chapters": "ccf9f7c3ae"},
+             "sandal-oud": {"kind": "cb6f40f0e6", "line": "9ed3d10ff8", "story": "ce3de26c66", "top": "0508433dfd", "heart": "3ab4819b8b", "base": "c195cd0752", "chapters": "4d25ee94ac"},
+             "ceylon-oud": {"kind": "be92bfdbc8", "line": "4f4ac3fb34", "story": "f6fb53f541", "top": "0b5fd9186d", "heart": "33bf4f507c", "base": "220e2795a9", "chapters": "521918a7a9"},
+             "iranian-zafran": {"kind": "1b985a255c", "line": "05ba1fb8ae", "story": "295f5e58df", "top": "5acad80b97", "heart": "c3cc1d94c7", "base": "2a767a4856", "chapters": "f656a750be"},
+             "silani-oud": {"kind": "222d72b331", "line": "09e76a6f96", "story": "357aa69ed7", "top": "10a3c8e262", "heart": "a7986fbeda", "base": "f3e22b88c5", "chapters": "0039c02f0b"},
+             "oud-cambodi": {"kind": "a5937da3d4", "line": "16ead3abc0", "story": "24acdab5ab", "top": "f5ea817d31", "heart": "c346dbf60d", "base": "ff4c41af6c", "chapters": "efdce4ed91"},
+             "oud-kinam": {"kind": "294cafca2d", "line": "fec26894bf", "story": "a76fd7328b", "top": "062f5824cf", "heart": "1e7f4e8c3e", "base": "f3e22b88c5", "chapters": "9f218af2a2"}}
+OLD_CRAFT = "b4a2235492"
+
+
+def _h(v):
+    return hashlib.sha1((v or "").encode()).hexdigest()[:10]
+
+
+def upgrade_prices(con):
+    """Once (January 2027): Sandal Oud becomes Indian Sandalwood everywhere, every oil is sold as 3 ml at its new price
+    in rupees and dollars, and the product wording says how the oils are made (water-distilled, nothing added)."""
+    def fix(v):
+        v = v or ""
+        for a, b in (("Sandal Oud", "Indian Sandalwood"), ("SANDAL OUD", "INDIAN SANDALWOOD"), ("sandal oud", "Indian sandalwood"),
+                     ("/attar/sandal-oud", "/attar/indian-sandalwood")):
+            v = v.replace(a, b)
+        return v
+    with tx(con):
+        for r in con.execute("SELECT key, value FROM settings").fetchall():
+            if r["key"] == "craft" and _h(r["value"]) == OLD_CRAFT:
+                con.execute("UPDATE settings SET value=? WHERE key='craft'", (json.dumps([dict(title=t, body=b, img=i) for t, b, i in catalog.CRAFT]),))
+            elif fix(r["value"]) != (r["value"] or ""):
+                con.execute("UPDATE settings SET value=? WHERE key=?", (fix(r["value"]), r["key"]))
+        con.execute("UPDATE settings SET value=? WHERE key='tagline' AND value='Attar and oud, blended by hand'", (SETTING_DEFAULTS["tagline"],))
+        for p in con.execute("SELECT * FROM products").fetchall():
+            f = {k: fix(p[k]) for k in ("story", "line", "kind", "seo_title", "seo_description", "chapters")}
+            a = catalog.by_film(p["film_dir"] or p["slug"])
+            if a:
+                old = OLD_WORDS[a["film"]]
+                for k in ("kind", "line", "story", "top", "heart", "base"):
+                    if _h(p[k]) == old[k]:
+                        f[k] = a[k]
+                if _h(p["chapters"]) == old["chapters"]:
+                    f["chapters"] = json.dumps(a["chapters"])
+                if a["film"] == "sandal-oud":
+                    if p["name"] == "Sandal Oud":
+                        f.update(name=a["name"], n1=a["n1"], n2=a["n2"])
+                        if "sandalwood extrait" in (f["line"] + f["story"]).lower():
+                            f.update(line=a["line"], story=a["story"], kind=a["kind"])
+                    if p["slug"] == "sandal-oud" and not con.execute("SELECT 1 FROM products WHERE slug=?", (a["slug"],)).fetchone():
+                        f["slug"] = a["slug"]
+                        con.execute("INSERT OR REPLACE INTO redirects(old_slug, product_id) VALUES('sandal-oud', ?)", (p["id"],))
+                    for k in ("img_card", "img_card_sm", "img_wide"):
+                        if (p[k] or "").startswith("img/sandal-oud-"):
+                            f[k] = p[k].replace("img/sandal-oud-", "img/indian-sandalwood-")
+                vs = con.execute("SELECT id FROM variants WHERE product_id=? ORDER BY position, id", (p["id"],)).fetchall()
+                amount, unit = _parse_size(a["size"])
+                if vs:                                          # the first size becomes 3 ml; any others are hidden, not lost
+                    con.execute("UPDATE variants SET amount=?, unit=?, price=?, price_usd=?, compare_at=NULL, active=1 WHERE id=?",
+                                (amount, unit, a["price"], a["price_usd"], vs[0]["id"]))
+                    for v in vs[1:]:
+                        con.execute("UPDATE variants SET active=0 WHERE id=?", (v["id"],))
+                else:
+                    con.execute("INSERT INTO variants(product_id,amount,unit,price,price_usd,stock,position,active) VALUES(?,?,?,?,?,NULL,1,1)",
+                                (p["id"], amount, unit, a["price"], a["price_usd"]))
+            f["updated"] = now()
+            con.execute(f"UPDATE products SET {', '.join(k + '=?' for k in f)} WHERE id=?", (*f.values(), p["id"]))
+        con.execute("UPDATE order_items SET name='Indian Sandalwood' WHERE name='Sandal Oud'")
+        con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('v5','1')")
 
 
 def upgrade_royale(con):
@@ -396,12 +481,12 @@ def seed(con):
                     (a["slug"], a["name"], a["n1"], a["n2"], a["kind"], a["line"], a["story"], a["top"], a["heart"],
                      a["base"], a["oil"], int(a["upright"]), str(a.get("edition", "")), json.dumps(a["chapters"]),
                      f"img/{a['slug']}-card.webp", f"img/{a['slug']}-card-sm.webp", f"img/{a['slug']}-wide.webp",
-                     a["slug"], i + 1, now(), now()))
-                con.execute("INSERT INTO variants(product_id,amount,unit,price,stock,position,active) VALUES(?,?,?,?,NULL,1,1)",
-                            (cur.lastrowid, amount, unit, int(a["price"])))
-        sandal = con.execute("SELECT id FROM products WHERE slug='sandal-oud'").fetchone()
-        if sandal:                                   # links to the old name keep working
-            con.execute("INSERT OR IGNORE INTO redirects(old_slug, product_id) VALUES('sandool', ?)", (sandal["id"],))
+                     a["film"], i + 1, now(), now()))
+                con.execute("INSERT INTO variants(product_id,amount,unit,price,price_usd,stock,position,active) VALUES(?,?,?,?,?,NULL,1,1)",
+                            (cur.lastrowid, amount, unit, int(a["price"]), a.get("price_usd")))
+        sandal = con.execute("SELECT id FROM products WHERE slug='indian-sandalwood'").fetchone()
+        for old in ("sandool", "sandal-oud") if sandal else ():      # links to the old names keep working
+            con.execute("INSERT OR IGNORE INTO redirects(old_slug, product_id) VALUES(?, ?)", (old, sandal["id"]))
         craft = [dict(title=t, body=b, img=img) for t, b, img in catalog.CRAFT]
         con.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('craft',?)", (json.dumps(craft),))
         con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('seeded','1')")
@@ -512,6 +597,7 @@ def _product(row, variants, no):
     buyable = [v for v in p["variants"] if not v["sold_out"]]
     shown = buyable or p["variants"]
     p["price"] = min((v["price"] for v in shown), default=0)
+    p["price_usd"] = next((v["price_usd"] for v in shown if v["price"] == p["price"]), None)
     p["multi_price"] = len({v["price"] for v in shown}) > 1
     p["size"] = " / ".join(v["label"] for v in p["variants"]) or ""
     p["sold_out"] = not buyable
@@ -731,8 +817,37 @@ def clean_review(name, body):
     return name, re.sub(r"\n{3,}", "\n\n", body).strip()
 
 
-def reviews(con, product_id=None, limit=300):
+REVIEW_STATUSES = [("pending", "Waiting for approval"), ("approved", "On the site"), ("rejected", "Not approved")]
+REVIEW_PHOTOS = 3
+
+
+def _review(r):
+    r = dict(r)
+    try:
+        r["photos"] = [x for x in json.loads(r["images"] or "[]") if isinstance(x, str)]
+    except ValueError:
+        r["photos"] = []
+    return r
+
+
+def reviews(con, product_id=None, limit=300, status=None):
     """The newest reviews first: of one product, or of all of them (with the product's name and address)."""
-    where, args = ("WHERE r.product_id=? ", (product_id,)) if product_id else ("", ())
-    return con.execute("SELECT r.*, p.name AS product, p.slug AS slug FROM reviews r JOIN products p ON p.id=r.product_id "
-                       + where + "ORDER BY r.created DESC, r.id DESC LIMIT ?", (*args, limit)).fetchall()
+    where, args = [], []
+    if product_id:
+        where.append("r.product_id=?"); args.append(product_id)
+    if status:
+        where.append("r.status=?"); args.append(status)
+    return [_review(r) for r in con.execute(
+        "SELECT r.*, p.name AS product, p.slug AS slug FROM reviews r JOIN products p ON p.id=r.product_id "
+        + ("WHERE " + " AND ".join(where) + " " if where else "") + "ORDER BY r.created DESC, r.id DESC LIMIT ?", (*args, limit)).fetchall()]
+
+
+def review_counts(con):
+    n = {r["status"]: r["n"] for r in con.execute("SELECT status, COUNT(*) AS n FROM reviews GROUP BY status")}
+    return {k: n.get(k, 0) for k, _ in REVIEW_STATUSES}
+
+
+def review_stars(rows):
+    """(average, how many) of the reviews that gave stars, or None."""
+    s = [r["rating"] for r in rows if r.get("rating")]
+    return (round(sum(s) / len(s), 1), len(s)) if s else None

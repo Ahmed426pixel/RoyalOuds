@@ -38,6 +38,18 @@
   </div>
 </section>
 
+<section class="pure" id="pure" aria-labelledby="pureTitle">
+  <div class="pure-in">
+    <p class="pure-big" aria-hidden="true" data-depth>0%</p>
+    <div class="pure-say">
+      <p class="lbl" data-depth>{{ t('pure.label') }}</p>
+      <h2 class="h2" id="pureTitle" data-depth>{{ tr('pure.title') }}</h2>
+      <p class="lede" data-depth>{{ t('pure.text') }}</p>
+    </div>
+    <ul class="pure-pts">{% for k in ('p1', 'p2', 'p3') %}<li data-depth><h3>{{ t('pure.' ~ k) }}</h3><p>{{ t('pure.' ~ k ~ 't') }}</p></li>{% endfor %}</ul>
+  </div>
+</section>
+
 <section class="statement" aria-label="The house">
   <p class="big" data-split>{{ t('home.statement') }}</p>
 </section>
@@ -69,7 +81,7 @@
         <p class="lbl">{{ p.kind }} <i class="sep"></i> {{ p.size }}{% if p.edition %} <i class="sep"></i> {{ t('common.edition_of', n=p.edition) }}{% endif %}</p>
         <h3 class="ci-name">{{ p|nm }}</h3>
         <p class="ci-line">{{ p.line }}</p>
-        <p class="ci-buy"><span class="price">{% if p.multi_price %}{{ t('pdp.from') }} {% endif %}{{ p.price|money }}</span><a class="btn" href="{{ url_for('attar', slug=p.slug) }}" tabindex="-1">{% if p.film %}<span class="w-scr">{{ t('common.scroll_film') }}</span><span class="w-vid">{{ t('common.watch_film') }}</span>{% else %}<span>{{ t('shop.details') }}</span>{% endif %}{% include "_arrow.html" %}</a></p>
+        <p class="ci-buy"><span class="price">{% if p.multi_price %}{{ t('pdp.from') }} {% endif %}{{ p.price|money }}{% if p.price_usd %} <small>{{ p.price_usd|usd }}</small>{% endif %}</span><a class="btn" href="{{ url_for('attar', slug=p.slug) }}" tabindex="-1">{% if p.film %}<span class="w-scr">{{ t('common.scroll_film') }}</span><span class="w-vid">{{ t('common.watch_film') }}</span>{% else %}<span>{{ t('shop.details') }}</span>{% endif %}{% include "_arrow.html" %}</a></p>
       </div>
       {% endfor %}
     </div>
@@ -107,7 +119,7 @@
       <b class="idx-name">{{ p|nm }}</b>
       <span class="idx-kind">{{ p.kind }}</span>
       <span class="idx-size lbl">{{ p.size }}{% if p.edition %} <i class="sep"></i> {{ t('common.edition_of', n=p.edition) }}{% endif %}</span>
-      <span class="idx-price">{% if p.multi_price %}{{ t('pdp.from') }} {% endif %}{{ p.price|money }}</span>
+      <span class="idx-price">{% if p.multi_price %}{{ t('pdp.from') }} {% endif %}{{ p.price|money }}{% if p.price_usd %} <small>{{ p.price_usd|usd }}</small>{% endif %}</span>
       {% include "_arrow.html" %}
     </a></li>
     {% endfor %}
@@ -125,6 +137,7 @@
       <p data-depth>{{ t('about.p1') }}</p>
       <p data-depth>{{ t('about.p2') }}</p>
     </div>
+    <p class="about-links" data-depth><a class="plain" href="/oud">{{ t('oud.title')|replace('*', '') }}</a><a class="plain" href="/attar">{{ t('attar.title')|replace('*', '') }}</a><a class="plain" href="{{ url_for('guides_index') }}">{{ t('guides.label') }}</a></p>
     <div data-depth>{% with courier_big=True %}{% include "_courier.html" %}{% endwith %}</div>
   </div>
 </section>

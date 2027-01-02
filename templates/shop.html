@@ -1,18 +1,20 @@
 {% extends "base.html" %}
-{% block title %}{{ t('seo.shop_title') }}{% endblock %}
-{% block desc %}{{ t('seo.shop_desc', names=(attars|map(attribute='name')|join(', '))) }}{% endblock %}
+{% block title %}{{ t('seo.' ~ page ~ '_title') }}{% endblock %}
+{% block desc %}{{ t('seo.' ~ page ~ '_desc', names=(attars|map(attribute='name')|join(', '))) }}{% endblock %}
 {% block ld %}{{ list_ld|jsonld }}{% endblock %}
 {% block bodyclass %}inner shop-page{% endblock %}
 {% block main %}
 <section class="shop">
   <header class="shop-head">
     <p class="lbl" data-depth>{{ t('shop.label') }}</p>
-    <h1 class="h2" data-depth>{{ tr('shop.title', count=attars|length) }}</h1>
-    <p class="lede" data-depth>{{ t('shop.intro') }}</p>
+    <h1 class="h2" data-depth>{{ tr(page ~ '.title', count=ps|length) }}</h1>
+    <p class="lede" data-depth>{{ t(page ~ '.intro') }}</p>
+    <div data-depth>{% include "_pure.html" %}</div>
+    <nav class="shop-tabs" aria-label="Kinds" data-depth>{% for k, n in (('shop', 'All'), ('oud', 'Oud'), ('attar', 'Attar')) %}<a href="/{{ k }}"{% if k == page %} aria-current="page"{% endif %}>{{ n }}</a>{% endfor %}</nav>
     <div data-depth>{% with courier_big=True %}{% include "_courier.html" %}{% endwith %}</div>
   </header>
   <ul class="shop-grid">
-    {% for p in attars %}
+    {% for p in ps %}
     <li class="shop-item" style="--oil:{{ p.oil }}" data-depth>
       <a class="shop-pic" href="{{ url_for('attar', slug=p.slug) }}" tabindex="-1" aria-hidden="true">
         <img src="{{ img(p.img_card_sm) }}" srcset="{{ img(p.img_card_sm) }} 480w, {{ img(p.img_card) }} 900w" sizes="(max-width: 700px) 92vw, 30vw" alt="{{ p.name }}, {{ p.kind }}" width="900" height="1200" loading="{{ 'eager' if loop.index <= 3 else 'lazy' }}" decoding="async">

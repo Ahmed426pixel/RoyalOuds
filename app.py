@@ -1,5 +1,5 @@
 """RoyaleOuds: the public shop. The admin panel lives in admin.py and is mounted at /admin."""
-import functools, hashlib, json, logging, os, re, secrets, sys, time
+import base64, binascii, functools, hashlib, json, logging, os, re, secrets, sys, time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -7,7 +7,7 @@ from flask import Flask, render_template, request, jsonify, abort, g, url_for, r
 from markupsafe import Markup, escape
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-import config, catalog, media, store, texts, notify
+import config, catalog, guides, media, store, texts, notify
 
 sys.modules.setdefault("app", sys.modules[__name__])   # so admin.py shares this module when run as a script
 
@@ -76,6 +76,8 @@ def fill(text, kw):
     s = S()
     base = {"brand": s.get("brand", ""), "year": str(datetime.now().year), "email": s.get("email", ""),
             "whatsapp": wa_local(), "courier": s.get("courier_name") or "Daewoo Fastex"}
+    if "{prices}" in text:
+        base["prices"] = ", ".join(f"{n} {r}" + (f" ({d})" if d else "") for n, _, r, d in price_lines())
     base.update({k: str(v) for k, v in kw.items()})
     return re.sub(r"\{(\w+)\}", lambda m: base.get(m.group(1), m.group(0)), text)
 
@@ -96,6 +98,16 @@ def tr(key, **kw):
 
 def money_str(v):
     return f"{S().get('currency') or 'Rs'} {int(v or 0):,}"
+
+
+@app.template_filter("usd")
+def usd(v):
+    return f"${int(v):,}" if v else ""
+
+
+def price_lines():
+    """[(name, size, 'Rs 5,600', '$20')] of every oil, cheapest first."""
+    return [(p["name"], p["size"], money_str(p["price"]), usd(p["price_usd"])) for p in sorted(products(), key=lambda p: p["price"])]
 
 
 def wa_number():
@@ -195,6 +207,13 @@ def nm(a):
     return Markup(f'{escape(head)}<em>{escape(n2)}</em>')
 
 
+@app.template_global()
+def emblem(p):
+    """The product's own logo (the one on its bottle label), or nothing for products added later."""
+    a = catalog.by_film(p.get("film_dir") or "")
+    return url_for("static", filename=f"img/logo/{a['slug']}.svg") if a else ""
+
+
 @app.template_filter("no2")
 def no2(n):
     return f"{int(n):02d}"
@@ -245,7 +264,12 @@ def page_html(body):
             block = rest.strip()
             if not block:
                 continue
+        if block == "{pricelist}":
+            out.append('<table class="plist">' + "".join(
+                f"<tr><th>{escape(n)}</th><td>{escape(z)}</td><td>{escape(r)}</td><td>{escape(d)}</td></tr>" for n, z, r, d in price_lines()) + "</table>")
+            continue
         html = str(rich(block.replace("{brand}", s.get("brand", ""))))
+        html = re.sub(r"\[([^\]\n]+)\]\((/[\w/#-]*)\)", r'<a href="\2">\1</a>', html)      # links to this site's own pages
         em = escape(s.get("email", ""))
         html = html.replace("{email}", f'<a href="mailto:{em}">{em}</a>').replace("\n", "<br>")
         out.append(f"<p>{html}</p>")
@@ -301,13 +325,14 @@ def inject():
         count = 0
     return dict(cfg=Cfg(), attars=products(), t=t, tr=tr, s=S(), wa=wa, wa_local=wa_local, bag_count=count,
                 pay_methods=methods(), year=datetime.now().year, abs_url=abs_url, base_url=base_url,
-                canonical=base_url() + request.path, org_ld=org_ld)
+                canonical=base_url() + request.path, org_ld=org_ld, GUIDES=guides.GUIDES)
 
 
 @app.before_request
 def limits():
     # public forms are tiny; only the admin panel accepts large uploads
-    if request.content_length and request.content_length > 256 * 1024 and not request.path.startswith("/admin"):
+    most = 4 * 1024 * 1024 if request.path == "/api/review" else 256 * 1024        # a review may carry three photos
+    if request.content_length and request.content_length > most and not request.path.startswith("/admin"):
         abort(413)
     # the old card-payment addresses are gone for good
     if request.path.startswith("/pay/"):
@@ -355,9 +380,10 @@ def film_data(folder, upright=False):
 def org_ld():
     s = S()
     same = [s.get(k).strip() for k in ("instagram", "facebook", "tiktok", "youtube") if (s.get(k) or "").strip().startswith("https://")]
-    logo = abs_url(img(products()[0]["img_card"])) if products() else ""
+    logo = abs_url(url_for("static", filename="img/icon-512.png"))
+    photo = abs_url(url_for("static", filename="img/share.jpg"))
     store_ = {"@type": ["Store", "OnlineStore"], "@id": base_url() + "/#store", "name": s.get("brand"),
-              "description": t("meta.description"), "url": base_url() + "/", "image": logo, "logo": logo,
+              "description": t("meta.description"), "url": base_url() + "/", "image": photo, "logo": logo, "slogan": t("pure.badge"), "priceRange": _range(),
               "telephone": "+" + wa_number() if wa_number() else None, "email": s.get("email") or None,
               "currenciesAccepted": "PKR", "paymentAccepted": "Cash on delivery, Bank transfer",
               "areaServed": {"@type": "Country", "name": "Pakistan"},
@@ -368,11 +394,16 @@ def org_ld():
     return {"@context": "https://schema.org", "@graph": [_clean(store_), site]}
 
 
+def _range():
+    ps = [p["price"] for p in products()]
+    return f"{money_str(min(ps))} - {money_str(max(ps))}" if ps else None
+
+
 def _clean(d):
     return {k: v for k, v in d.items() if v not in (None, "", [])}
 
 
-def product_ld(a):
+def product_ld(a, reviews=()):
     shown = [v for v in a["variants"]] or a["all_variants"]
     offers = []
     for v in shown:
@@ -384,14 +415,28 @@ def product_ld(a):
                               "shippingDetails": {"@type": "OfferShippingDetails",
                                                   "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "PK"},
                                                   "shippingRate": {"@type": "MonetaryAmount", "currency": "PKR",
-                                                                   "value": str(store.delivery_for(S(), v["price"]))}}}))
+                                                                   "value": str(store.delivery_for(S(), v["price"]))},
+                                                  "deliveryTime": {"@type": "ShippingDeliveryTime",
+                                                                   "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 2, "unitCode": "DAY"},
+                                                                   "transitTime": {"@type": "QuantitativeValue", "minValue": 2, "maxValue": 5, "unitCode": "DAY"}}},
+                              "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": "PK",
+                                                          "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+                                                          "merchantReturnDays": 7, "returnMethod": "https://schema.org/ReturnByMail",
+                                                          "returnFees": "https://schema.org/ReturnFeesCustomerResponsibility"}}))
+    stars = store.review_stars(reviews)
     imgs = [abs_url(img(a[k])) for k in ("img_card", "img_wide") if a.get(k)]
     prod = _clean({"@type": "Product", "@id": site_url("attar", slug=a["slug"]) + "#product", "name": a["name"],
                    "description": a.get("seo_description") or a["line"] or a["story"][:300],
                    "image": list(dict.fromkeys(imgs)), "sku": a["slug"], "category": "Health & Beauty > Personal Care > Cosmetics > Perfume & Cologne",
                    "brand": {"@type": "Brand", "name": S().get("brand")},
                    "additionalProperty": [{"@type": "PropertyValue", "name": n, "value": a[k]}
-                                          for n, k in (("Type", "kind"), ("Top notes", "top"), ("Heart", "heart"), ("Base notes", "base")) if a.get(k)],
+                                          for n, k in (("Type", "kind"), ("Top notes", "top"), ("Heart", "heart"), ("Base notes", "base")) if a.get(k)]
+                   + [{"@type": "PropertyValue", "name": "Extraction", "value": "Water distillation"}, {"@type": "PropertyValue", "name": "Chemical additions", "value": "0%"}],
+                   "aggregateRating": {"@type": "AggregateRating", "ratingValue": stars[0], "reviewCount": stars[1], "bestRating": 5, "worstRating": 1} if stars else None,
+                   "review": [_clean({"@type": "Review", "author": {"@type": "Person", "name": r["name"]}, "reviewBody": r["body"],
+                                      "datePublished": datetime.fromtimestamp(r["created"], timezone.utc).strftime("%Y-%m-%d"),
+                                      "reviewRating": {"@type": "Rating", "ratingValue": r["rating"], "bestRating": 5, "worstRating": 1}})
+                              for r in reviews if r["rating"]][:10],
                    "offers": offers[0] if len(offers) == 1 else {"@type": "AggregateOffer", "priceCurrency": "PKR",
                                                                  "lowPrice": str(min(int(o["price"]) for o in offers)),
                                                                  "highPrice": str(max(int(o["price"]) for o in offers)),
@@ -400,7 +445,13 @@ def product_ld(a):
         {"@type": "ListItem", "position": 1, "name": "Home", "item": base_url() + "/"},
         {"@type": "ListItem", "position": 2, "name": t("nav.shop"), "item": site_url("shop")},
         {"@type": "ListItem", "position": 3, "name": a["name"], "item": site_url("attar", slug=a["slug"])}]}
-    return {"@context": "https://schema.org", "@graph": [prod, crumbs]}
+    graph = [prod, crumbs]
+    if a["film"]:
+        f = film_data(a["film_dir"])
+        graph.append({"@type": "VideoObject", "name": f'{a["name"]}: the film', "description": a["line"] or a["name"],
+                      "thumbnailUrl": [abs_url(img(a["img_card"]))], "uploadDate": "2026-12-26T12:00:00+05:00", "duration": "PT10S",
+                      "contentUrl": abs_url(f'{f["video"]}-w.mp4?v={f["v"]}')})
+    return {"@context": "https://schema.org", "@graph": graph}
 
 
 def faq_items():
@@ -417,20 +468,25 @@ def faq_ld(items):
             "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items]}
 
 
-def list_ld():
-    return {"@context": "https://schema.org", "@type": "ItemList", "name": t("seo.shop_title"),
+def crumbs_ld(*items):
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate((("Home", base_url() + "/"), *items))]}
+
+
+def list_ld(ps=None, name=None):
+    return {"@context": "https://schema.org", "@type": "ItemList", "name": name or t("seo.shop_title"),
             "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": site_url("attar", slug=p["slug"]), "name": p["name"]}
-                                for i, p in enumerate(products())]}
+                                for i, p in enumerate(products() if ps is None else ps)]}
 
 
 # ---------------------------------------------------------------- pages
 
 @app.get("/")
 def home():
-    film_order = [a["slug"] for a in catalog.ATTARS]
+    by_film = {p["film_dir"]: p for p in products()}
     scenes = []
     for i, (a, b) in enumerate(catalog.HOUSE_SCENES):
-        p = by_slug(film_order[i]) if i < len(film_order) else None
+        p = by_film.get(catalog.ATTARS[i]["film"]) if i < len(catalog.ATTARS) else None
         if p:
             scenes.append(dict(a=a, b=b, va=catalog.HOUSE_VIDEO[i][0], vb=catalog.HOUSE_VIDEO[i][1], p=p, last=(i == len(catalog.HOUSE_SCENES) - 1)))
     faq = faq_items()
@@ -454,8 +510,10 @@ def attar(slug):
     ps = products()
     i = ps.index(a)
     nxt, prv = ps[(i + 1) % len(ps)], ps[(i - 1) % len(ps)]
-    return render_template("attar.html", a=a, film=film_data(a["film_dir"], a["upright"]) if a["film"] else None,
-                           nxt=nxt, prv=prv, ld=product_ld(a), reviews=store.reviews(db(), a["id"]))
+    reviews = store.reviews(db(), a["id"], status="approved")
+    faq = (catalog.by_film(a["film_dir"]) or {}).get("faq") or []
+    return render_template("attar.html", a=a, faq=faq, faq_ld=faq_ld(faq) if faq else None, stars=store.review_stars(reviews), film=film_data(a["film_dir"], a["upright"]) if a["film"] else None,
+                           nxt=nxt, prv=prv, ld=product_ld(a, reviews), reviews=reviews)
 
 
 @app.get("/films/<path:name>")
@@ -466,7 +524,43 @@ def film_file(name):
 
 @app.get("/shop")
 def shop():
-    return render_template("shop.html", list_ld=list_ld())
+    return render_template("shop.html", ps=products(), page="shop", list_ld=list_ld())
+
+
+@app.get("/oud")
+@app.get("/attar")
+def family():
+    """Two landing pages for the two things people search for: the oud oils, and the other attars."""
+    page = request.path.strip("/")
+    ps = [p for p in products() if ("oud" in (p["name"] + " " + p["kind"]).lower()) == (page == "oud")]
+    return render_template("shop.html", ps=ps, page=page, list_ld=list_ld(ps, t(f"seo.{page}_title")))
+
+
+def guide(key):
+    g_ = guides.BY_KEY.get(key)
+    if not g_:
+        return None
+    s = S()
+    return dict(g_, title=s.get(f"page.{key}.title") or g_["title"], body=s.get(f"page.{key}.body") or g_["body"])
+
+
+@app.get("/guides")
+def guides_index():
+    gs = [guide(x["key"]) for x in guides.GUIDES]
+    return render_template("guides.html", guides=gs, crumbs=crumbs_ld((t("guides.label"), site_url("guides_index"))))
+
+
+@app.get("/guides/<key>")
+def guide_page(key):
+    gd = guide(key) or abort(404)
+    ps = [p for k in gd["products"] for p in products() if p["slug"] == k]
+    url = site_url("guide_page", key=key)
+    art = {"@context": "https://schema.org", "@type": "Article", "headline": gd["title"], "description": gd["desc"], "mainEntityOfPage": url,
+           "inLanguage": "en-PK", "datePublished": "2027-01-02", "dateModified": "2027-01-02", "image": abs_url(url_for("static", filename="img/share.jpg")),
+           "author": {"@id": base_url() + "/#store"}, "publisher": {"@id": base_url() + "/#store"}}
+    return render_template("guide.html", g=gd, ps=ps, art=art, faq_ld=faq_ld(gd["faq"]),
+                           crumbs=crumbs_ld((t("guides.label"), site_url("guides_index")), (gd["title"], url)),
+                           others=[guide(x["key"]) for x in guides.GUIDES if x["key"] != key])
 
 
 # ---------------------------------------------------------------- for search engines
@@ -502,10 +596,11 @@ def sitemap():
         return f"<url><loc>{escape(loc)}</loc>{lm}<priority>{pri}</priority>{im}</url>"
     ps = products()
     newest = max([p.get("updated") or 0 for p in ps] or [0]) or None
-    rows = [u(base_url() + "/", newest, "1.0"), u(site_url("shop"), newest, "0.9")]
+    rows = [u(base_url() + "/", newest, "1.0"), u(site_url("shop"), newest, "0.9"), u(base_url() + "/oud", newest, "0.9"), u(base_url() + "/attar", newest, "0.9")]
     for p in ps:
         rows.append(u(site_url("attar", slug=p["slug"]), p.get("updated"), "0.8",
                       [abs_url(img(p["img_card"])), abs_url(img(p["img_wide"]))]))
+    rows += [u(site_url("guides_index"), None, "0.7")] + [u(site_url("guide_page", key=x["key"]), None, "0.7") for x in guides.GUIDES]
     rows += [u(site_url(e), None, "0.3") for e in ("delivery", "terms", "privacy")]
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
            'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' + "".join(rows) + "</urlset>")
@@ -607,16 +702,42 @@ def api_review():
     if len(body) < 3: errors["review"] = "Please write a few words."
     elif len(body) > store.REVIEW_BODY: errors["review"] = f"Please keep it under {store.REVIEW_BODY} characters."
     elif LINK.search(body): errors["review"] = "Please leave links out."
+    rating = d.get("rating")
+    rating = int(rating) if str(rating) in ("1", "2", "3", "4", "5") else None
+    if not rating: errors["rating"] = "Please choose from 1 to 5 stars."
+    photos, sent = [], d.get("photos") or []
+    if not isinstance(sent, list) or len(sent) > store.REVIEW_PHOTOS:
+        errors["photos"] = f"Please add up to {store.REVIEW_PHOTOS} photos."
     if errors:
         return jsonify(ok=False, errors=errors), 422
+    if rate_limited("review", 12):
+        return jsonify(ok=False, error="Too many reviews from this connection. Please try again in an hour."), 429
+    try:
+        for x in sent:                        # each photo comes as base64, already made small by the page
+            photos.append(media.review_photo(base64.b64decode(str(x).split(",", 1)[-1], validate=True)))
+    except (ValueError, binascii.Error):
+        return jsonify(ok=False, errors={"photos": "One of the photos could not be read. Please use JPG, PNG or WebP."}), 422
     con, now, ip = db(), time.time(), client_ip()
     with store.tx(con):                       # counted in the database, so the limit holds however many copies of the site run
         if con.execute("SELECT 1 FROM reviews WHERE product_id=? AND name=? AND body=?", (a["id"], name, body)).fetchone():
-            return jsonify(ok=False, error="This review is already here. Thank you."), 409
+            return jsonify(ok=False, error="We already have this review. Thank you."), 409
         if con.execute("SELECT COUNT(*) FROM reviews WHERE ip=? AND created>?", (ip, now - 3600)).fetchone()[0] >= 5:
             return jsonify(ok=False, error="Too many reviews from this connection. Please try again in an hour."), 429
-        con.execute("INSERT INTO reviews(product_id,created,name,body,ip) VALUES(?,?,?,?,?)", (a["id"], now, name, body, ip))
-    return jsonify(ok=True, review=dict(name=name, body=body, day=day(now)))
+        con.execute("INSERT INTO reviews(product_id,created,name,body,ip,status,rating) VALUES(?,?,?,?,?,'pending',?)", (a["id"], now, name, body, ip, rating))
+        rid = con.execute("SELECT MAX(id) FROM reviews WHERE ip=? AND created=?", (ip, now)).fetchone()[0]
+    saved = []
+    for data in photos:                       # the words are kept even if the picture store does not answer
+        try:
+            saved.append(media.save(f"review-{rid}-{secrets.token_hex(8)}.webp", data))
+        except ValueError:
+            log.warning("review %s: a photo could not be stored", rid)
+    if saved:
+        con.execute("UPDATE reviews SET images=? WHERE id=?", (json.dumps(saved), rid))
+    s = S()
+    if notify.ready(s):
+        notify.send(s, (s.get("notify_email") or s.get("email") or "").strip(), f"New review of {a['name']} waiting for approval",
+                    f"{name} ({rating} of 5 stars, {len(saved)} photos)\n\n{body}\n\nApprove or reject it: {site_url('admin.reviews')}\n")
+    return jsonify(ok=True)
 
 
 # ---------------------------------------------------------------- the bag
@@ -797,7 +918,7 @@ def bad(e):
 def too_big(_):
     if request.path.startswith("/admin"):
         return "That file is too large. Photos must be under 25 MB.", 413
-    return jsonify(ok=False, error="Too much data."), 413
+    return jsonify(ok=False, error="That is too much to send at once. Please use fewer or smaller photos."), 413
 
 
 @app.errorhandler(500)

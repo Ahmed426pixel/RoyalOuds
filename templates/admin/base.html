@@ -11,7 +11,7 @@
 {% set ep = request.endpoint or '' %}
 <div class="shell">
   <aside class="side" id="side">
-    <a class="logo" href="{{ url_for('admin.dashboard') }}">{{ s.brand }}<small>Admin</small></a>
+    <a class="logo" href="{{ url_for('admin.dashboard') }}"><img src="{{ asset('img/logo/mark.svg') }}" alt="" width="34" height="34">{{ s.brand }}<small>Admin</small></a>
     <button class="mnav" type="button" data-toggle="side">Menu</button>
     <div class="menuwrap">
       <nav>
@@ -20,9 +20,9 @@
         <a href="{{ url_for('admin.products') }}" class="{{ 'on' if ep.startswith('admin.product') }}">Products and prices</a>
         <a href="{{ url_for('admin.text') }}" class="{{ 'on' if ep == 'admin.text' }}">Site text</a>
         <a href="{{ url_for('admin.craft') }}" class="{{ 'on' if ep == 'admin.craft' }}">Craft section</a>
-        <a href="{{ url_for('admin.pages') }}" class="{{ 'on' if ep == 'admin.pages' }}">Policy pages</a>
+        <a href="{{ url_for('admin.pages') }}" class="{{ 'on' if ep == 'admin.pages' }}">Pages and guides</a>
         <a href="{{ url_for('admin.enquiries') }}" class="{{ 'on' if ep.startswith('admin.enquir') }}">Viewing requests {% if new_enq %}<b>{{ new_enq }}</b>{% endif %}</a>
-        <a href="{{ url_for('admin.reviews') }}" class="{{ 'on' if ep.startswith('admin.review') }}">Reviews</a>
+        <a href="{{ url_for('admin.reviews') }}" class="{{ 'on' if ep.startswith('admin.review') }}">Reviews {% if new_rev %}<b>{{ new_rev }}</b>{% endif %}</a>
         <a href="{{ url_for('admin.settings') }}" class="{{ 'on' if ep.startswith('admin.settings') }}">Settings</a>
       </nav>
       <div class="foot">

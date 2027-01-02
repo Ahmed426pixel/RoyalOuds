@@ -14,7 +14,7 @@ from functools import wraps
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, abort, Response
 from werkzeug.security import check_password_hash
 
-import config, media, store, texts, notify
+import config, guides, media, store, texts, notify
 from app import db, S, order_link, rate_limited, client_ip, courier, app as _app
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -70,7 +70,8 @@ def wa_num(phone):
 def admin_ctx():
     new_orders = db().execute("SELECT COUNT(*) FROM orders WHERE status='new'").fetchone()[0] if logged_in() else 0
     new_enq = db().execute("SELECT COUNT(*) FROM enquiries WHERE handled=0").fetchone()[0] if logged_in() else 0
-    return dict(ORDER_STATUSES=store.ORDER_STATUSES, PAYMENT_STATUSES=store.PAYMENT_STATUSES, METHODS=store.METHODS,
+    new_rev = store.review_counts(db())["pending"] if logged_in() else 0
+    return dict(new_rev=new_rev, ORDER_STATUSES=store.ORDER_STATUSES, PAYMENT_STATUSES=store.PAYMENT_STATUSES, METHODS=store.METHODS,
                 label=store.label, method_label=store.method_label, new_orders=new_orders, new_enq=new_enq, UNITS=store.UNITS,
                 when=lambda ts: datetime.fromtimestamp(ts).strftime("%d %b %Y, %H:%M") if ts else "")
 
@@ -306,7 +307,7 @@ def seo_default(p):
     """What Google is shown for a product when its own title and description are left empty."""
     from app import t, money_str
     price = ((t("pdp.from") + " ") if p.get("multi_price") else "") + money_str(p.get("price") or 0)
-    return dict(title=t("seo.product_title", name=p.get("name") or "Product name", size=p.get("size") or "50 ml", kind=p.get("kind") or ""),
+    return dict(title=t("seo.product_title", name=p.get("name") or "Product name", size=p.get("size") or "3 ml", kind=p.get("kind") or ""),
                 desc=t("seo.product_desc", name=p.get("name") or "Product name", line=p.get("line") or "", size=p.get("size") or "",
                        kind=p.get("kind") or "", price=price))
 
@@ -374,6 +375,8 @@ def save_product(p):
             errors.append(f"Size {i + 1}: enter a price above 0, in rupees, without decimals.")
             continue
         unit = g_("unit") if g_("unit") in store.UNITS else "mg"
+        dollars = store._int(g_("usd"), 0)
+        dollars = dollars if 0 < dollars < 10_000_000 else None
         compare = store._int(g_("compare"), 0) or None
         if compare is not None and compare >= 1_000_000_000:
             compare = None
@@ -381,7 +384,7 @@ def save_product(p):
             compare = None
         stock_s = g_("stock")
         stock = None if stock_s == "" else max(0, min(store._int(stock_s, 0), 1_000_000))
-        variants.append(dict(id=vid, amount=amount, unit=unit, price=price, compare_at=compare, stock=stock,
+        variants.append(dict(id=vid, amount=amount, unit=unit, price=price, price_usd=dollars, compare_at=compare, stock=stock,
                              active=1 if g_("active") else 0, position=len(variants) + 1))
     active = 1 if f.get("active") else 0
     if active and not any(v["active"] for v in variants):
@@ -444,12 +447,12 @@ def save_product(p):
             pid = cur.lastrowid
         existing = {r["id"] for r in con.execute("SELECT id FROM variants WHERE product_id=?", (pid,))}
         for v in variants:
-            vals = (v["amount"], v["unit"], v["price"], v["compare_at"], v["stock"], v["active"], v["position"])
+            vals = (v["amount"], v["unit"], v["price"], v["compare_at"], v["stock"], v["active"], v["position"], v["price_usd"])
             if v["id"] in existing:
-                con.execute("UPDATE variants SET amount=?,unit=?,price=?,compare_at=?,stock=?,active=?,position=? WHERE id=?", (*vals, v["id"]))
+                con.execute("UPDATE variants SET amount=?,unit=?,price=?,compare_at=?,stock=?,active=?,position=?,price_usd=? WHERE id=?", (*vals, v["id"]))
                 keep_ids.append(v["id"])
             else:
-                cur = con.execute("INSERT INTO variants(amount,unit,price,compare_at,stock,active,position,product_id) VALUES(?,?,?,?,?,?,?,?)", (*vals, pid))
+                cur = con.execute("INSERT INTO variants(amount,unit,price,compare_at,stock,active,position,price_usd,product_id) VALUES(?,?,?,?,?,?,?,?,?)", (*vals, pid))
                 keep_ids.append(cur.lastrowid)
         for vid in existing - set(keep_ids):
             con.execute("DELETE FROM variants WHERE id=?", (vid,))
@@ -557,21 +560,26 @@ def craft():
     return render_template("admin/craft.html", items=items)
 
 
+def all_pages():
+    """The policy pages, then the guides: {address: (title, text)}."""
+    return {**texts.PAGES, **{g["key"]: (g["title"], g["body"]) for g in guides.GUIDES}}
+
+
 @bp.route("/pages", methods=["GET", "POST"])
 @login_required
 def pages():
     s = S()
     if request.method == "POST":
         vals = {}
-        for k, (title, body) in texts.PAGES.items():
+        for k, (title, body) in all_pages().items():
             t_, b_ = request.form.get(f"{k}-title", "").strip(), request.form.get(f"{k}-body", "").replace("\r\n", "\n").strip()
             vals[f"page.{k}.title"] = "" if t_ == title else t_[:120]
             vals[f"page.{k}.body"] = "" if b_ == body else b_[:30000]
         store.save_settings(db(), vals)
         flash("Pages saved.", "ok")
         return redirect(url_for("admin.pages"))
-    pg = {k: store.page(s, k) for k in texts.PAGES}
-    return render_template("admin/pages.html", pg=pg)
+    pg = {k: (s.get(f"page.{k}.title") or v[0], s.get(f"page.{k}.body") or v[1]) for k, v in all_pages().items()}
+    return render_template("admin/pages.html", pg=pg, guide_keys=set(guides.BY_KEY))
 
 
 # ---------------------------------------------------------------- settings
@@ -672,19 +680,40 @@ def reviews():
     ps = store.products(db(), active_only=False)
     pid = request.args.get("product", "")
     pid = int(pid) if pid.isdigit() and len(pid) < 10 else None
-    return render_template("admin/reviews.html", rows=store.reviews(db(), pid, 500), products=ps, pid=pid)
+    show = request.args.get("show", "")
+    show = show if show in dict(store.REVIEW_STATUSES) else "pending"
+    return render_template("admin/reviews.html", rows=store.reviews(db(), pid, 500, show), products=ps, pid=pid, show=show,
+                           counts=store.review_counts(db()), REVIEW_STATUSES=store.REVIEW_STATUSES)
 
 
 @bp.post("/reviews/<int:rid>")
 @login_required
 def review_update(rid):
     back = request.form.get("back", "")
-    back = redirect(url_for("admin.reviews", product=back if back.isdigit() else None))
-    if not db().execute("SELECT 1 FROM reviews WHERE id=?", (rid,)).fetchone():
+    show = request.form.get("show", "")
+    back = redirect(url_for("admin.reviews", product=back if back.isdigit() else None, show=show if show in dict(store.REVIEW_STATUSES) else None))
+    r = db().execute("SELECT * FROM reviews WHERE id=?", (rid,)).fetchone()
+    if not r:
         flash("That review no longer exists.", "err")
         return back
-    if request.form.get("action") == "delete":
+    action, photos = request.form.get("action"), store._review(r)["photos"]
+    if action in ("approve", "reject", "wait"):
+        new = {"approve": "approved", "reject": "rejected", "wait": "pending"}[action]
+        db().execute("UPDATE reviews SET status=? WHERE id=?", (new, rid))
+        flash({"approve": f"Approved. {r['name']}'s review is on the site now, marked verified.", "reject": "Not approved. It will not be shown on the site.",
+               "wait": "Taken off the site. It is waiting for approval again."}[action], "ok")
+        return back
+    if action == "photo":                                       # take one photo off a review
+        gone = request.form.get("photo", "")
+        if gone in photos:
+            db().execute("UPDATE reviews SET images=? WHERE id=?", (json.dumps([x for x in photos if x != gone]), rid))
+            media.remove(gone)
+            flash("Photo removed.", "ok")
+        return back
+    if action == "delete":
         db().execute("DELETE FROM reviews WHERE id=?", (rid,))
+        for x in photos:
+            media.remove(x)
         flash("Review deleted.", "ok")
         return back
     name, body = store.clean_review(request.form.get("name"), request.form.get("body"))

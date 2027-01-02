@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block bodyclass %}inner{% endblock %}
+{% block title %}{{ t('seo.guides_title') }}{% endblock %}
+{% block desc %}{{ t('seo.guides_desc') }}{% endblock %}
+{% block ld %}{{ crumbs|jsonld }}{% endblock %}
+{% block main %}
+<section class="guides">
+  <header class="shop-head"><p class="lbl">{{ t('guides.label') }}</p><h1 class="h2">{{ tr('guides.title') }}</h1><p class="lede">{{ t('guides.intro') }}</p></header>
+  <ul class="guide-list">{% for g in guides %}<li><a href="{{ url_for('guide_page', key=g.key) }}"><h2>{{ g.title }}</h2><p>{{ g.desc }}</p>{% include "_arrow.html" %}</a></li>{% endfor %}</ul>
+</section>
+{% endblock %}

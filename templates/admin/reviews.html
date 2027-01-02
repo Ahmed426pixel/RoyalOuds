@@ -1,22 +1,29 @@
 {% extends "admin/base.html" %}
 {% block title %}Reviews{% endblock %}
+{% macro hid(r, action='') %}<input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ pid or '' }}"><input type="hidden" name="show" value="{{ show }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% block main %}
-<div class="top"><div><h1>Reviews</h1><p class="sub">Customers write these on the product pages, and they show there straight away. Change the name or text and press Save, or delete a review.</p></div>
-  <form method="get"><select name="product" data-autosubmit aria-label="Product"><option value="">All products</option>{% for p in products %}<option value="{{ p.id }}"{% if p.id == pid %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select><noscript><button class="btn light small">Show</button></noscript></form>
+<div class="top"><div><h1>Reviews</h1><p class="sub">New reviews wait here. Nothing shows on the site until you press <b>Approve</b>; then it appears on the product page with the verified mark.</p></div>
+  <form method="get"><input type="hidden" name="show" value="{{ show }}"><select name="product" data-autosubmit aria-label="Product"><option value="">All products</option>{% for p in products %}<option value="{{ p.id }}"{% if p.id == pid %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select><noscript><button class="btn light small">Show</button></noscript></form>
 </div>
+<nav class="rev-tabs" aria-label="Which reviews">{% for k, name in REVIEW_STATUSES %}<a href="{{ url_for('admin.reviews', show=k, product=pid) }}"{% if k == show %} class="on" aria-current="page"{% endif %}>{{ name }} <b>{{ counts[k] }}</b></a>{% endfor %}</nav>
 {% for r in rows %}
 <div class="card rev-card">
-  <p class="sub"><b>{{ r.product }}</b> · {{ r.created|day }}{% if r.edited %} · edited {{ r.edited|day }}{% endif %} · <a href="{{ url_for('attar', slug=r.slug) }}#reviews" target="_blank" rel="noopener">See it on the site ↗</a></p>
+  <p class="sub"><b>{{ r.product }}</b> · {% if r.rating %}<span class="rev-stars" aria-label="{{ r.rating }} of 5 stars">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span> · {% endif %}{{ r.created|day }}{% if r.edited %} · edited {{ r.edited|day }}{% endif %}{% if r.status == 'approved' %} · <a href="{{ url_for('attar', slug=r.slug) }}#reviews" target="_blank" rel="noopener">See it on the site ↗</a>{% endif %}</p>
+  {% if r.photos %}<div class="rev-pics">{% for x in r.photos %}<figure><a href="{{ img(x) }}" target="_blank" rel="noopener"><img src="{{ img(x) }}" alt="Photo {{ loop.index }} by {{ r.name }}" loading="lazy"></a>
+    <form method="post" action="{{ url_for('admin.review_update', rid=r.id) }}" data-confirm="Remove this photo? This cannot be undone.">{{ hid(r, 'photo') }}<input type="hidden" name="photo" value="{{ x }}"><button class="linkbtn" type="submit">Remove photo</button></form></figure>{% endfor %}</div>{% endif %}
   <form method="post" action="{{ url_for('admin.review_update', rid=r.id) }}" id="r{{ r.id }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ pid or '' }}">
+    {{ hid(r) }}
     <label class="f"><span>Name</span><input name="name" value="{{ r.name }}" maxlength="60" required></label>
     <label class="f"><span>Review</span><textarea name="body" rows="3" maxlength="1000" required>
 {{ r.body }}</textarea></label>
   </form>
   <div class="rev-acts">
-    <button class="btn small" type="submit" form="r{{ r.id }}">Save</button>
-    <form method="post" action="{{ url_for('admin.review_update', rid=r.id) }}" data-confirm="Delete this review by {{ r.name }}? This cannot be undone."><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ pid or '' }}"><input type="hidden" name="action" value="delete"><button class="btn danger small" type="submit">Delete</button></form>
+    {% if r.status != 'approved' %}<form method="post" action="{{ url_for('admin.review_update', rid=r.id) }}">{{ hid(r, 'approve') }}<button class="btn small" type="submit">Approve</button></form>{% endif %}
+    {% if r.status == 'pending' %}<form method="post" action="{{ url_for('admin.review_update', rid=r.id) }}">{{ hid(r, 'reject') }}<button class="btn light small" type="submit">Do not approve</button></form>{% endif %}
+    {% if r.status == 'approved' %}<form method="post" action="{{ url_for('admin.review_update', rid=r.id) }}">{{ hid(r, 'wait') }}<button class="btn light small" type="submit">Take off the site</button></form>{% endif %}
+    <button class="btn light small" type="submit" form="r{{ r.id }}">Save changes</button>
+    <form method="post" action="{{ url_for('admin.review_update', rid=r.id) }}" data-confirm="Delete this review by {{ r.name }}? This cannot be undone.">{{ hid(r, 'delete') }}<button class="btn danger small" type="submit">Delete</button></form>
   </div>
 </div>
-{% else %}<div class="card"><p class="hint">No reviews yet.</p></div>{% endfor %}
+{% else %}<div class="card"><p class="hint">{{ {'pending': 'No reviews are waiting.', 'approved': 'No reviews are on the site yet.', 'rejected': 'Nothing here.'}[show] }}</p></div>{% endfor %}
 {% endblock %}

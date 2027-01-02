@@ -60,7 +60,7 @@ Built in:
 - a text section about oud and attar and a 10-question FAQ on the home page, written around what people search for
 - the site icon (favicon) that Google shows next to your name
 - private pages (admin, checkout, orders) are kept out of Google
-- old links keep working: `/attar/sandool` sends visitors and Google to `/attar/sandal-oud`, and the same happens whenever you change a product's web address
+- old links keep working: `/attar/sandool` and `/attar/sandal-oud` send visitors and Google to `/attar/indian-sandalwood`, and the same happens whenever you change a product's web address
 
 What to do once the site is online (no one can promise first place on Google; these steps are what move a new shop up):
 1. Buy the domain and put it in **Settings → Website address**.
@@ -155,3 +155,11 @@ There are 25 end-to-end tests. They run on a temporary database, so your real da
 - `templates/admin/`, `public/static/css/admin.css` and `public/static/js/admin.js`: the admin's pages, look and buttons
 - `public/static/js/shop.js` and `public/static/css/shop.css`: the bag, the order boxes and checkout
 - `tools/build_media.py`: makes the film frames from your videos
+
+## January 2027
+
+- **Prices:** every oil is sold as 3 ml, with a price in rupees and one in US dollars (**Products and prices**). Orders are charged in rupees.
+- **Reviews** wait in the admin under **Reviews → Waiting for approval**. Only approved ones show on the site, with the verified mark. Customers can add up to three photos and give stars.
+- **Logo:** `public/static/img/logo/` holds the logo and one logo per bottle. `icon-*.png`, `favicon.*` and `share.jpg` (the picture shown when a link is shared) are made from it.
+- **Guides** (`/guides`) and the `/oud` and `/attar` pages are there for people searching on Google. Edit them under **Pages and guides** and **Site text**. Their starting text is in `guides.py`.
+- **Purity wording** ("0% chemicals") is under **Site text → Purity**.
