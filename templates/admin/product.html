@@ -24,9 +24,9 @@
 
   <div class="card">
     <h2>Sizes, prices and stock</h2>
-    <p class="hint" style="margin-bottom:12px">Each row is one size the customer can choose: an amount and a unit (mg, g, ml, tola, kg or l), and its price. Leave <b>Stock</b> empty for unlimited; put a number to count it down with every order (it shows "Sold out" at 0). <b>Was</b> is an optional old price shown crossed out. Tick <b>Remove</b> to delete a size.</p>
+    <p class="hint" style="margin-bottom:12px">Each row is one size the customer can choose: an amount and a unit (mg, g, ml, tola, kg or l), and its price. <b>US $</b> is shown beside the rupee price (orders are charged in rupees). Leave <b>Stock</b> empty for unlimited; put a number to count it down with every order (it shows "Sold out" at 0). <b>Was</b> is an optional old price shown crossed out. Tick <b>Remove</b> to delete a size.</p>
     <div class="tablewrap"><table class="vtable">
-      <tr><th>Amount</th><th>Unit</th><th>Price ({{ s.currency }})</th><th>Was</th><th>Stock</th><th>Show</th><th>Remove</th></tr>
+      <tr><th>Amount</th><th>Unit</th><th>Price ({{ s.currency }})</th><th>US $</th><th>Was</th><th>Stock</th><th>Show</th><th>Remove</th></tr>
       {% set vs = p.all_variants %}
       {% for i in range(vs|length + 3) %}
       {% set v = vs[i] if i < vs|length else none %}
@@ -34,6 +34,7 @@
         <td><input type="hidden" name="v{{ i }}-id" value="{{ v.id if v and v.id else '' }}"><input class="w-amt" name="v{{ i }}-amount" inputmode="decimal" value="{{ ('%g' % v.amount) if v else '' }}" placeholder="{{ 'e.g. 500' if not v }}"></td>
         <td><select class="w-unit" name="v{{ i }}-unit">{% for u in UNITS %}<option {{ 'selected' if (v and v.unit == u) or (not v and u == 'ml') }}>{{ u }}</option>{% endfor %}</select></td>
         <td><input class="w-price" name="v{{ i }}-price" inputmode="numeric" value="{{ v.price if v else '' }}"></td>
+        <td><input class="w-stock" name="v{{ i }}-usd" inputmode="numeric" value="{{ v.price_usd if v and v.price_usd else '' }}"></td>
         <td><input class="w-price" name="v{{ i }}-compare" inputmode="numeric" value="{{ v.compare_at if v and v.compare_at else '' }}"></td>
         <td><input class="w-stock" name="v{{ i }}-stock" inputmode="numeric" value="{{ v.stock if v and v.stock is not none else '' }}" placeholder="∞"></td>
         <td><input type="checkbox" name="v{{ i }}-active" {{ 'checked' if not v or v.active }} aria-label="Show this size"></td>

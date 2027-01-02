@@ -9,7 +9,7 @@ table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:8px 6px;bo
 </style></head>
 <body>
 <button data-print style="float:right">Print</button>
-<h1>{{ s.brand }}</h1>
+<img src="{{ asset('img/logo/logo-wide-black.svg') }}" alt="{{ s.brand }}" style="height:54px;display:block;margin-bottom:6px">
 <p class="muted">{{ s.tagline }}</p>
 <div class="box">
   <div><b>Order {{ o.number }}</b><br>{{ when(o.created) }}<br>{{ method_label(o.method) }} · {{ label(PAYMENT_STATUSES, o.payment) }}<br>Courier: {{ s.courier_name }}</div>
