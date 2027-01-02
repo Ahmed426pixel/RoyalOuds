@@ -91,12 +91,13 @@
 
   /* ---------------- order boxes ---------------- */
   $$('[data-buy]').forEach(form => {
-    const price = $('[data-buy-price] .now', form), was = $('[data-buy-price] .was', form);
+    const price = $('[data-buy-price] .now', form), was = $('[data-buy-price] .was', form), usd = $('[data-buy-price] .usd', form);
     const low = $('[data-buy-low]', form), status = $('[data-buy-status]', form), qty = $('input[name=qty]', form);
     const chosen = () => $('input[name=variant]:checked', form) || $('input[type=hidden][name=variant]', form);
     function sync() {
       const v = chosen(); if (!v) return;
       price.textContent = v.dataset.price;
+      if (usd) { usd.textContent = v.dataset.usd || ''; usd.hidden = !v.dataset.usd; }
       if (was) { was.textContent = v.dataset.was || ''; was.hidden = !v.dataset.was; }
       const st = v.dataset.stock === '' ? null : +v.dataset.stock;
       if (low) { low.hidden = !(st !== null && st > 0 && st <= 3); low.textContent = (low.dataset.tpl || '').replace('{n}', st); }
