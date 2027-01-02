@@ -9,7 +9,7 @@
 <meta property="product:availability" content="{{ 'out of stock' if a.sold_out else 'in stock' }}">
 <meta property="product:brand" content="{{ cfg.BRAND }}">
 {% endblock %}
-{% block ld %}{{ ld|jsonld }}{% endblock %}
+{% block ld %}{{ ld|jsonld }}{% if faq_ld %}{{ faq_ld|jsonld }}{% endif %}{% endblock %}
 {% block bodyclass %}pdp{% if not film %} pdp-still{% endif %}{% endblock %}
 {% block preload %}{% if film %}<link rel="preload" href="{{ film.base }}/d-001.jpg" as="image" media="(min-aspect-ratio: 17/20)"><link rel="preload" href="{{ film.base }}/p-001.jpg" as="image" media="(max-aspect-ratio: 17/20)">{% endif %}{% endblock %}
 {% block main %}
@@ -45,7 +45,7 @@
       <dl class="land-facts">
         <div><dt class="lbl">{{ t('pdp.size') }}</dt><dd>{{ (a.variants|first).label if a.variants|length == 1 else t('pdp.sizes', n=a.variants|length) }}</dd></div>
         {% if a.edition %}<div><dt class="lbl">{{ t('pdp.edition') }}</dt><dd>{{ t('pdp.flacons', n=a.edition) }}</dd></div>{% endif %}
-        <div><dt class="lbl">{{ t('pdp.price') }}</dt><dd>{% if a.multi_price %}{{ t('pdp.from') }} {% endif %}{{ a.price|money }}</dd></div>
+        <div><dt class="lbl">{{ t('pdp.price') }}</dt><dd>{% if a.multi_price %}{{ t('pdp.from') }} {% endif %}{{ a.price|money }}{% if a.price_usd %} <small>{{ a.price_usd|usd }}</small>{% endif %}</dd></div>
       </dl>
       <dl class="land-notes">
         <div><dt class="lbl">{{ t('pdp.opens') }}</dt><dd>{{ a.top }}</dd></div>
@@ -69,9 +69,11 @@
     <img src="{{ img(a.img_card) }}" alt="{{ a.name }}, {{ a.kind }}{% if a.size %} ({{ a.size }}){% endif %}, by {{ cfg.BRAND }}" width="900" height="1200" decoding="async"{% if film %} loading="lazy"{% endif %}>
   </figure>
   <div class="order-say">
+    {% if emblem(a) %}<img class="order-emblem" src="{{ emblem(a) }}" alt="The {{ a.name }} logo" width="132" height="132" loading="lazy" decoding="async">{% endif %}
     <p class="lbl">{% if film %}{{ t('buy.label') }}{% else %}Nº {{ a.no|no2 }}{% endif %} <i class="sep"></i> {{ a.kind }}</p>
     {% if film %}<h2 class="order-name">{{ a|nm }}</h2>{% else %}<h1 class="order-name">{{ a|nm }}</h1>{% endif %}
     <p class="order-line">{{ a.line }}</p>
+    {% include "_pure.html" %}
     {% if a.edition %}<p class="lbl order-ed">{{ t('common.edition_of', n=a.edition) }}</p>{% endif %}
     {% with p=a, compact=False %}{% include "_buy.html" %}{% endwith %}
     <p class="order-note">{{ t('buy.note') }}</p>
@@ -92,7 +94,14 @@
 </section>
 {% endif %}
 
-{% include "_reviews.html" %}
+{% if faq %}
+<section class="pfaq" aria-labelledby="pfaqTitle">
+  <h2 class="h2" id="pfaqTitle" data-depth>{{ t('pdp.faq', name=a.name) }}</h2>
+  <div class="faq-list">{% for q, ans in faq %}<details class="faq-item"{% if loop.first %} open{% endif %}><summary><h3>{{ q }}</h3><i aria-hidden="true"></i></summary><p>{{ ans }}</p></details>{% endfor %}</div>
+</section>
+{% endif %}
+
+{% with stars_avg=stars %}{% include "_reviews.html" %}{% endwith %}
 
 {% if nxt.slug != a.slug %}
 <section class="next" aria-label="{{ t('pdp.next') }}">

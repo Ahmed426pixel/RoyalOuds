@@ -1,3 +1,4 @@
+{% macro stars(n) %}<span class="stars" role="img" aria-label="{{ n }} of 5 stars"><i style="width:{{ (n * 20)|round(1) }}%"></i></span>{% endmacro %}
 <section class="reviews" id="reviews" aria-labelledby="revTitle" style="--oil:{{ a.oil }}">
   <div class="rev-in">
     <div class="rev-side">
@@ -5,8 +6,16 @@
       <h2 class="h2" id="revTitle" data-depth>{{ t('rev.title', name=a.name) }}</h2>
       <form class="rev-form" id="reviewForm" novalidate data-product="{{ a.slug }}" data-sending="{{ t('rev.sending') }}" data-thanks="{{ t('rev.thanks') }}" data-error="{{ t('rev.error') }}">
         <h3 class="lbl">{{ t('rev.form') }}</h3>
+        <fieldset class="f rate"><legend>{{ t('rev.stars') }}</legend>
+          <div class="rate-in">{% for n in (5, 4, 3, 2, 1) %}<input type="radio" name="rating" id="rate{{ n }}" value="{{ n }}"><label for="rate{{ n }}"><span>{{ n }} star{{ 's' if n > 1 }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z"/></svg></label>{% endfor %}</div>
+          <em class="err" data-for="rating"></em></fieldset>
         <label class="f"><span>{{ t('rev.name') }}</span><input name="name" autocomplete="name" maxlength="60" required aria-describedby="revErrName"><em class="err" id="revErrName" data-for="name"></em></label>
         <label class="f"><span>{{ t('rev.body') }}</span><textarea name="review" rows="4" maxlength="1000" required aria-describedby="revErrBody"></textarea><em class="err" id="revErrBody" data-for="review"></em></label>
+        <div class="f rev-add">
+          <input type="file" id="revPhotos" accept="image/jpeg,image/png,image/webp" multiple>
+          <label for="revPhotos" class="plain">{{ t('rev.photos') }}</label><small>{{ t('rev.photos_note') }}</small>
+          <ul class="rev-thumbs" id="revThumbs"></ul><em class="err" data-for="photos"></em>
+        </div>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <div class="enq-actions"><button class="btn" type="submit"><span>{{ t('rev.submit') }}</span>{% include "_arrow.html" %}</button></div>
         <p class="rev-note">{{ t('rev.public') }}</p>
@@ -14,9 +23,14 @@
       </form>
     </div>
     <div class="rev-main">
-      <p class="rev-empty"{% if reviews %} hidden{% endif %}>{{ t('rev.empty') }}</p>
+      <div class="rev-seal">{% include "_tick.html" %}<div><b>{{ t('rev.verified') }}</b><p>{{ t('rev.verified_note') }}</p></div>{% if stars_avg %}<p class="rev-avg"><b>{{ stars_avg[0] }}</b>{{ stars(stars_avg[0]) }}<small>{{ stars_avg[1] }}</small></p>{% endif %}</div>
+      {% if not reviews %}<p class="rev-empty">{{ t('rev.empty') }}</p>{% endif %}
       <ul class="rev-list" id="reviewList">
-        {% for r in reviews %}<li{% if loop.index > 6 %} class="rest" hidden{% endif %}><p class="rev-body">{{ r.body }}</p><p class="rev-by"><b>{{ r.name }}</b><time>{{ r.created|day }}</time></p></li>
+        {% for r in reviews %}<li{% if loop.index > 6 %} class="rest" hidden{% endif %}>
+          <p class="rev-top">{% if r.rating %}{{ stars(r.rating) }}{% endif %}<span class="rev-ok">{% include "_tick.html" %}{{ t('rev.badge') }}</span></p>
+          <p class="rev-body">{{ r.body }}</p>
+          {% if r.photos %}<div class="rev-photos">{% for x in r.photos %}<a href="{{ img(x) }}" target="_blank" rel="noopener"><img src="{{ img(x) }}" alt="{{ a.name }}, photo by {{ r.name }}" loading="lazy" decoding="async"></a>{% endfor %}</div>{% endif %}
+          <p class="rev-by"><b>{{ r.name }}</b><time>{{ r.created|day }}</time></p></li>
         {% endfor %}
       </ul>
       {% if reviews|length > 6 %}<button class="plain rev-more" type="button" id="reviewMore">{{ t('rev.more') }} ({{ reviews|length }})</button>{% endif %}

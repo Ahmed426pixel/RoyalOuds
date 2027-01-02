@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block bodyclass %}inner{% endblock %}
+{% block title %}{{ g.seo }}{% endblock %}
+{% block desc %}{{ g.desc }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block ld %}{{ art|jsonld }}{{ crumbs|jsonld }}{{ faq_ld|jsonld }}{% endblock %}
+{% block main %}
+<article class="legal guide">
+  <p class="lbl"><a href="{{ url_for('guides_index') }}">{{ t('guides.label') }}</a></p>
+  <h1>{{ g.title }}</h1>
+  {{ page_html(g.body) }}
+  <div class="faq-list guide-faq">{% for q, ans in g.faq %}<details class="faq-item" open><summary><h3>{{ q }}</h3><i aria-hidden="true"></i></summary><p>{{ ans }}</p></details>{% endfor %}</div>
+</article>
+{% if ps %}<section class="guide-oils" aria-labelledby="gOils">
+  <h2 class="h2" id="gOils">{{ t('guides.products') }}</h2>
+  <ul class="strip">{% for p in ps %}<li style="--oil:{{ p.oil }}"><a href="{{ url_for('attar', slug=p.slug) }}"><img src="{{ img(p.img_card_sm) }}" alt="{{ p.name }}, {{ p.kind }}" width="480" height="640" loading="lazy" decoding="async"><span>{{ p|nm }}</span><small>{{ p.size }}, {{ p.price|money }}</small></a></li>{% endfor %}</ul>
+</section>{% endif %}
+<nav class="guide-more" aria-label="More guides"><ul>{% for o in others %}<li><a href="{{ url_for('guide_page', key=o.key) }}">{{ o.title }}</a></li>{% endfor %}</ul></nav>
+{% endblock %}

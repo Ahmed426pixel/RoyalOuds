@@ -3,6 +3,7 @@
 <form class="buy{% if compact %} buy-compact{% endif %}" data-buy novalidate>
   <p class="buy-price" data-buy-price>
     <span class="now">{{ first.price|money }}</span>
+    <span class="usd"{% if not first.price_usd %} hidden{% endif %}>{{ first.price_usd|usd }}</span>
     <s class="was"{% if not first.compare_at %} hidden{% endif %}>{{ (first.compare_at or 0)|money }}</s>
   </p>
   {% if p.variants|length > 1 or not compact %}
@@ -11,14 +12,14 @@
     <div class="size-list">
       {% for v in p.variants %}
       <label class="size{% if v.sold_out %} out{% endif %}">
-        <input type="radio" name="variant" value="{{ v.id }}" data-price="{{ v.price|money }}" data-was="{{ (v.compare_at or 0)|money if v.compare_at else '' }}" data-stock="{{ '' if v.stock is none else v.stock }}" {% if v.id == first.id %}checked{% endif %} {% if v.sold_out %}disabled{% endif %}>
-        <span><b>{{ v.label }}</b><em>{% if v.sold_out %}{{ t('buy.sold_out') }}{% else %}{{ v.price|money }}{% endif %}</em></span>
+        <input type="radio" name="variant" value="{{ v.id }}" data-price="{{ v.price|money }}" data-usd="{{ v.price_usd|usd }}" data-was="{{ (v.compare_at or 0)|money if v.compare_at else '' }}" data-stock="{{ '' if v.stock is none else v.stock }}" {% if v.id == first.id %}checked{% endif %} {% if v.sold_out %}disabled{% endif %}>
+        <span><b>{{ v.label }}</b><em>{% if v.sold_out %}{{ t('buy.sold_out') }}{% else %}{{ v.price|money }}{% if v.price_usd %} / {{ v.price_usd|usd }}{% endif %}{% endif %}</em></span>
       </label>
       {% endfor %}
     </div>
   </fieldset>
   {% else %}
-  <input type="hidden" name="variant" value="{{ first.id }}" data-price="{{ first.price|money }}" data-was="{{ (first.compare_at or 0)|money if first.compare_at else '' }}" data-stock="{{ '' if first.stock is none else first.stock }}">
+  <input type="hidden" name="variant" value="{{ first.id }}" data-price="{{ first.price|money }}" data-usd="{{ first.price_usd|usd }}" data-was="{{ (first.compare_at or 0)|money if first.compare_at else '' }}" data-stock="{{ '' if first.stock is none else first.stock }}">
   <p class="lbl buy-size">{{ first.label }}</p>
   {% endif %}
   <p class="buy-low lbl" data-buy-low data-tpl="{{ t('buy.low') }}"{% if first.stock is none or first.stock > 3 or first.stock <= 0 %} hidden{% endif %}>{{ t('buy.low', n=first.stock if first.stock is not none else '') }}</p>

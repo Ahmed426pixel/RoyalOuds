@@ -15,9 +15,9 @@
 <meta property="og:title" content="{{ self.title()|trim }}">
 <meta property="og:description" content="{{ self.desc()|trim }}">
 <meta property="og:url" content="{{ self.canonical()|trim }}">
-{% set og_img = og_image if og_image is defined else (abs_url(img(attars[0].img_wide)) if attars else "") %}
+{% set og_img = og_image if og_image is defined else abs_url(asset('img/share.jpg')) %}
 {% if og_img %}<meta property="og:image" content="{{ og_img }}">
-<meta property="og:image:alt" content="{{ og_alt if og_alt is defined else cfg.BRAND ~ ': oud oil and attar' }}">
+<meta property="og:image:alt" content="{{ og_alt if og_alt is defined else cfg.BRAND ~ ': pure water-distilled oud oil and attar' }}">
 <meta name="twitter:image" content="{{ og_img }}">
 {% endif %}
 {% block og_extra %}{% endblock %}
@@ -31,9 +31,10 @@
 {% if s.bing_verification %}<meta name="msvalidate.01" content="{{ s.bing_verification }}">
 {% endif %}
 <meta name="theme-color" content="#0b0806">
-<link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
-<link rel="icon" href="{{ url_for('static', filename='img/favicon-48.png') }}" sizes="48x48" type="image/png">
-<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+<link rel="icon" href="{{ url_for('favicon') }}" sizes="48x48">
+<link rel="icon" href="{{ asset('img/favicon.svg') }}" type="image/svg+xml">
+<link rel="icon" href="{{ asset('img/favicon-48.png') }}" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
 <link rel="manifest" href="{{ url_for('manifest') }}">
 <link rel="preload" href="{{ url_for('static', filename='fonts/bodoni.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ url_for('static', filename='fonts/bodoni-italic.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -62,7 +63,7 @@
 <div class="veil" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
-  <a class="brand" href="{{ url_for('home') }}" aria-label="{{ cfg.BRAND }}, home">{{ cfg.BRAND|brandmark }}</a>
+  <a class="brand" href="{{ url_for('home') }}" aria-label="{{ cfg.BRAND }}, home"><img src="{{ asset('img/logo/mark.svg') }}" alt="" width="44" height="44"><span>{{ cfg.BRAND|brandmark }}</span></a>
   <nav class="nav-links" aria-label="Primary">
     <a href="{{ url_for('home') }}#house">{{ t('nav.film') }}</a>
     <a href="{{ url_for('home') }}#collection">{{ t('nav.collection') }}</a>
@@ -86,6 +87,7 @@
       <a href="{{ url_for('home') }}#collection">{{ t('menu.collection') }}</a>
       <a href="{{ url_for('shop') }}">{{ t('menu.shop') }}</a>
       <a href="{{ url_for('home') }}#craft">{{ t('menu.craft') }}</a>
+      <a href="{{ url_for('guides_index') }}">{{ t('guides.label') }}</a>
       <a href="{{ url_for('home') }}#viewing">{{ t('menu.viewing') }}</a>
     </nav>
     <div class="menu-small lbl"><a href="{{ wa() }}" rel="noopener">{{ t('menu.whatsapp') }} {{ wa_local() }}</a><a href="mailto:{{ cfg.EMAIL }}">{{ cfg.EMAIL }}</a></div>
@@ -112,6 +114,12 @@
         {% for k, label in (("instagram", "Instagram"), ("facebook", "Facebook"), ("tiktok", "TikTok"), ("youtube", "YouTube")) %}{% if s.get(k) %}<li><a href="{{ s.get(k) }}" rel="noopener me" target="_blank">{{ label }}</a></li>{% endif %}{% endfor %}
       </ul>
       <ul>
+        <li class="lbl">{{ t('foot.guides') }}</li>
+        <li><a href="/oud">{{ t('oud.title')|replace('*', '') }}</a></li>
+        <li><a href="/attar">{{ t('attar.title')|replace('*', '') }}</a></li>
+        {% for g in GUIDES %}<li><a href="{{ url_for('guide_page', key=g.key) }}">{{ g.short }}</a></li>{% endfor %}
+      </ul>
+      <ul>
         <li class="lbl">{{ t('foot.small') }}</li>
         <li><a href="{{ url_for('shop') }}">{{ t('nav.shop') }}</a></li>
         <li><a href="{{ url_for('delivery') }}">{{ s.get('page.delivery.title') or 'Delivery and returns' }}</a></li>
@@ -120,6 +128,7 @@
       </ul>
     </div>
   </div>
+  <div class="foot-logo"><img src="{{ asset('img/logo/seal.svg') }}" alt="{{ cfg.BRAND }} logo" width="190" height="190" loading="lazy" decoding="async"><p>{{ t('pure.badge') }}</p></div>
   <div class="foot-mark" aria-hidden="true">{{ cfg.BRAND|brandmark }}</div>
   <p class="foot-fine lbl"><span>{{ t('foot.copyright') }}</span><span>{{ t('foot.fine') }}</span></p>
 </footer>
