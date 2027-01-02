@@ -4,7 +4,7 @@ Online (Vercel), the site's own files cannot be changed, so uploads go to Vercel
 project sets BLOB_READ_WRITE_TOKEN (or BLOB_STORE_ID) and pictures are saved there, each with its own web address.
 On your computer, with no Blob store, they are saved in public/static/uploads/ as before.
 """
-import os
+import os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UPLOADS = os.path.join(HERE, "public", "static", "uploads") if os.path.isdir(os.path.join(HERE, "public", "static")) \
@@ -37,3 +37,33 @@ def save(name, data):
     with open(os.path.join(UPLOADS, name), "wb") as f:
         f.write(data)
     return f"uploads/{name}"
+
+
+def review_photo(data):
+    """A customer's photo, made safe: it must really be a picture, and it is drawn again as a WebP of at most 1400 px,
+    so nothing hidden in the file (such as where it was taken) is kept. Returns the WebP's bytes."""
+    import io
+    from PIL import Image, ImageOps
+    try:
+        im = Image.open(io.BytesIO(data))
+        if im.format not in ("JPEG", "PNG", "WEBP") or im.size[0] * im.size[1] > 40_000_000:
+            raise ValueError
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im.thumbnail((1400, 1400), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, "WEBP", quality=80, method=4)
+    except Exception:
+        raise ValueError("That file could not be read as a JPG, PNG or WebP photo.")
+    return buf.getvalue()
+
+
+def remove(ref):
+    """Deletes an uploaded picture. A picture that is already gone, or a store that does not answer, is not an error."""
+    try:
+        if ref.startswith("https://") and ".blob.vercel-storage.com/" in ref:
+            from vercel.blob.sync import delete_blob
+            delete_blob(ref)
+        elif re.fullmatch(r"uploads/[\w.-]+", ref):
+            os.remove(os.path.join(UPLOADS, os.path.basename(ref)))
+    except Exception:
+        pass

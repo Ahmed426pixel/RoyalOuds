@@ -30,18 +30,36 @@ GROUPS = [
         ("menu.support_msg", "Message the WhatsApp button starts with", "Hello, I have a question about your ouds.", "line"),
     ]),
     ("Google and search engines", [
-        ("meta.description", "Home page description on Google (about 150 characters)", "Buy pure oud oil and attar online in Pakistan: Oud Kinam, Cambodian oud, Ceylon oud, Sandal Oud and saffron attar. Cash on delivery by {courier}.", "text"),
-        ("seo.home_title", "Home page title on Google (under 60 characters)", "{brand} | Buy Oud Oil & Attar Online in Pakistan", "line"),
+        ("meta.description", "Home page description on Google (about 150 characters)", "Pure water-distilled oud oil and attar in Pakistan, 0% chemicals: Kinam, Cambodian and Sri Lankan oud, sandalwood, jasmine, saffron. Cash on delivery.", "text"),
+        ("seo.home_title", "Home page title on Google (under 60 characters)", "Pure Oud Oil & Attar Online in Pakistan | {brand}", "line"),
         ("seo.shop_title", "Shop page title on Google", "Buy Oud & Attar Online in Pakistan | Shop {brand}", "line"),
-        ("seo.shop_desc", "Shop page description on Google ({names} = the product names)", "Shop {names}. Oud oils and attars made in small lots, delivered across Pakistan by {courier} with cash on delivery.", "text"),
+        ("seo.shop_desc", "Shop page description on Google ({names} = the product names)", "Oud and attar prices in Pakistan per 3 ml: {names}. Pure water-distilled oils, 0% chemicals, cash on delivery.", "text"),
         ("seo.product_title", "Product page title on Google ({name}, {size}, {brand})", "{name} ({size}) Price in Pakistan | {brand}", "line"),
-        ("seo.product_desc", "Product page description on Google ({name}, {line}, {size}, {price})", "{name}: {line} {size}, {price}. Buy online in Pakistan with cash on delivery by {courier}.", "text"),
+        ("seo.product_desc", "Product page description on Google ({name}, {line}, {size}, {price})", "{line} {size}, {price}. Water-distilled, 0% chemicals. Cash on delivery across Pakistan.", "text"),
+        ("seo.oud_title", "Oud page (/oud) title on Google", "Pure Oud Oil in Pakistan: 3 ml Prices | {brand}", "line"),
+        ("seo.oud_desc", "Oud page description on Google", "Pure oud oil in Pakistan: Oud Kinam, Cambodian oud and Sri Lankan oud, water-distilled with 0% chemicals. 3 ml bottles, cash on delivery.", "text"),
+        ("seo.attar_title", "Attar page (/attar) title on Google", "Pure Attar in Pakistan: Jasmine, Sandalwood, Zafran | {brand}", "line"),
+        ("seo.attar_desc", "Attar page description on Google", "Alcohol-free pure attar in Pakistan: French Jasmine, Indian Sandalwood and Iranian Zafran. Water-distilled, 0% chemicals, 3 ml, cash on delivery.", "text"),
+        ("seo.guides_title", "Guides page title on Google", "Oud and Attar Guides: Prices, Types, How to Check | {brand}", "line"),
+        ("seo.guides_desc", "Guides page description on Google", "Plain guides to oud and attar in Pakistan: what pure oud costs, how to check it, the types of oud, and how to wear it.", "text"),
         ("seo.legal_desc", "Policy pages description on Google ({title})", "{title} for {brand}: oud oil and attar delivered across Pakistan by {courier}.", "text"),
+    ]),
+    ("Purity: 0% chemicals", [
+        ("pure.badge", "Short line on product pages and in the shop", "0% chemicals. Pure water-distilled oil.", "line"),
+        ("pure.label", "Home page section: label", "Our promise", "line"),
+        ("pure.title", "Home page section: title", "0% chemical additions. *Pure water-distilled oils.*", "rich"),
+        ("pure.text", "Home page section: text", "Wood or flower goes into the still with water, and nothing else does. No chemical additions, no carrier oil, no alcohol, no colour. What rises with the steam is what you wear.", "text"),
+        ("pure.p1", "Point 1", "0% chemicals", "line"),
+        ("pure.p1t", "Point 1: text", "Nothing is added at any step, before or after the still.", "line"),
+        ("pure.p2", "Point 2", "Water-distilled", "line"),
+        ("pure.p2t", "Point 2: text", "The old way: copper, water, a low fire and several days.", "line"),
+        ("pure.p3", "Point 3", "Pure oil", "line"),
+        ("pure.p3t", "Point 3: text", "Not thinned and not blended. 3 ml is 3 ml of oil.", "line"),
     ]),
     ("Home page: about oud (for Google)", [
         ("about.label", "Label", "Oud and attar", "line"),
         ("about.title", "Title", "Pure oud oil and attar, *online in Pakistan*", "rich"),
-        ("about.p1", "First paragraph", "{brand} makes oud oil and attar the slow way: aged agarwood and rare flowers, distilled in small copper stills, rested in the dark and sealed by hand in crystal. The collection runs from soft French jasmine and Iranian saffron (zafran) attar to Sandal Oud, Ceylon oud, Silani oud, Cambodian oud and Oud Kinam, the deepest of them all.", "text"),
+        ("about.p1", "First paragraph", "{brand} makes oud oil and attar the slow way: aged agarwood and rare flowers, distilled with water in small copper stills, with 0% chemical additions, then rested in the dark and sealed by hand in crystal. The collection runs from soft French jasmine and Iranian saffron (zafran) attar to Indian Sandalwood, Ceylon oud, Silani oud, Cambodian oud and Oud Kinam, the deepest of them all.", "text"),
         ("about.p2", "Second paragraph", "Order online from anywhere in Pakistan, from Lahore, Karachi and Islamabad to Rawalpindi, Faisalabad, Multan, Peshawar and Sargodha. Every order is delivered by {courier}. Pay cash on delivery, or by bank transfer and send us the screenshot on WhatsApp. For men and women, for every day, weddings, Eid and gifts.", "text"),
     ]),
     ("Questions and answers (FAQ)", [
@@ -50,7 +68,7 @@ GROUPS = [
         ("faq.q1", "Question 1", "What is oud?", "line"),
         ("faq.a1", "Answer 1", "Oud is the dark, fragrant resin that forms inside agarwood trees. Distilled into an oil, it is one of the oldest and most precious perfume materials in the world, worn across Pakistan, South Asia and the Gulf.", "text"),
         ("faq.q2", "Question 2", "What is the difference between oud and attar?", "line"),
-        ("faq.a2", "Answer 2", "Attar is the traditional name for a perfume oil distilled from flowers, woods, spices or resins. Oud is one of those materials. Oud Kinam, Oud Cambodi, Silani Oud and Ceylon Oud are oud oils; French Jasmine, Iranian Zafran and Sandal Oud are attars of jasmine, saffron and sandalwood.", "text"),
+        ("faq.a2", "Answer 2", "Attar is the traditional name for a perfume oil distilled from flowers, woods, spices or resins. Oud is one of those materials. Oud Kinam, Oud Cambodi, Silani Oud and Ceylon Oud are oud oils; French Jasmine, Iranian Zafran and Indian Sandalwood are attars of jasmine, saffron and sandalwood.", "text"),
         ("faq.q3", "Question 3", "How do I apply oud or attar?", "line"),
         ("faq.a3", "Answer 3", "Touch the glass applicator to your wrists, the side of your neck, behind the ears or to your clothes. Do not rub it in; let it warm on the skin. One or two touches are enough. Patch test before first wear.", "text"),
         ("faq.q4", "Question 4", "How long does oud oil last?", "line"),
@@ -59,16 +77,16 @@ GROUPS = [
         ("faq.a5", "Answer 5", "Yes. Every order is sent by {courier} to any city in Pakistan, including Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar, Sialkot, Gujranwala, Quetta and Sargodha. Orders usually leave within two working days of confirmation.", "text"),
         ("faq.q6", "Question 6", "How can I pay?", "line"),
         ("faq.a6", "Answer 6", "Two ways: cash on delivery, paid to the {courier} courier when your parcel arrives, or bank transfer to our account, shown after you order. After a bank transfer, send the payment screenshot on WhatsApp to {whatsapp}.", "text"),
-        ("faq.q7", "Question 7", "Are your ouds original?", "line"),
-        ("faq.a7", "Answer 7", "Every oil is made in small numbered lots, distilled in copper and rested before it is bottled by hand. You can smell any of them before you decide: book a private viewing or message us on WhatsApp.", "text"),
+        ("faq.q7", "Question 7", "Are your ouds original and pure?", "line"),
+        ("faq.a7", "Answer 7", "Yes. Every oil is distilled with water in copper, with 0% chemical additions, no carrier oil and no alcohol, then rested and bottled by hand. You can smell any of them before you decide: book a private viewing or message us on WhatsApp.", "text"),
         ("faq.q8", "Question 8", "Which oud should I choose?", "line"),
-        ("faq.a8", "Answer 8", "For a deep, dark oud, choose Oud Kinam or Oud Cambodi. For something warm and smoky, Silani Oud or Ceylon Oud. For a softer attar, French Jasmine, Iranian Zafran or Sandal Oud. Every bottle comes in its presentation box, so each one makes a fine gift.", "text"),
+        ("faq.a8", "Answer 8", "For a deep, dark oud, choose Oud Kinam or Oud Cambodi. For something warm and smoky, Silani Oud or Ceylon Oud. For a softer attar, French Jasmine, Iranian Zafran or Indian Sandalwood. Every bottle comes in its presentation box, so each one makes a fine gift.", "text"),
         ("faq.q9", "Question 9", "What sizes do you sell?", "line"),
-        ("faq.a9", "Answer 9", "Each product page shows the sizes available, in ml, grams, mg or tola, with the price in rupees.", "text"),
+        ("faq.a9", "Answer 9", "3 ml bottles. Each product page shows its price in rupees and in US dollars.", "text"),
         ("faq.q10", "Question 10", "Can I return an oud?", "line"),
         ("faq.a10", "Answer 10", "Unopened, sealed bottles can be returned within 7 days of delivery. If an item arrives damaged or is not the one you ordered, message us within 48 hours with photographs and we will replace it or refund you.", "text"),
-        ("faq.q11", "Question 11 (leave empty to hide)", "", "line"),
-        ("faq.a11", "Answer 11", "", "text"),
+        ("faq.q11", "Question 11 (leave empty to hide)", "What is the price of oud in Pakistan?", "line"),
+        ("faq.a11", "Answer 11 ({prices} = the price of every oil)", "Our prices for 3 ml of pure oil today: {prices}.", "text"),
         ("faq.q12", "Question 12 (leave empty to hide)", "", "line"),
         ("faq.a12", "Answer 12", "", "text"),
     ]),
@@ -77,7 +95,7 @@ GROUPS = [
         ("home.hero_label2", "Small label, second part", "Seven oils", "line"),
         ("home.hero_line1", "Big title, first line", "Seven oils.", "rich"),
         ("home.hero_line2", "Big title, second line", "*One* crystal flacon.", "rich"),
-        ("home.hero_sub", "Sentence under the title", "Each attar distilled in copper, rested in the dark and sealed by hand under a cap of hammered silver.", "text"),
+        ("home.hero_sub", "Sentence under the title", "Pure water-distilled oils with 0% chemicals, rested in the dark and sealed by hand under a cap of hammered silver.", "text"),
         ("common.scroll_film", "Link to a product's film", "Scroll its film", "line"),
         ("common.watch_film", "The same link on phones, where films play by themselves", "Watch its film", "line"),
         ("home.end_label", "Label when the film ends", "The collection", "line"),
@@ -86,7 +104,7 @@ GROUPS = [
         ("common.hint_touch", "Scroll hint on phones", "Scroll to see more", "line"),
     ]),
     ("Home page: sections", [
-        ("home.statement", "Big statement after the film", "Every attar we make is distilled in copper, rested in the dark and sealed by hand in one crystal flacon under a cap of hammered silver.", "text"),
+        ("home.statement", "Big statement after the film", "Every oil we make is distilled with water in copper, with nothing added, rested in the dark and sealed by hand in one crystal flacon under a cap of hammered silver.", "text"),
         ("home.coll_label", "Collection label ({count} = number of products)", "The collection", "line"),
         ("home.coll_count", "Collection count ({count})", "{count} attars", "line"),
         ("home.coll_title", "Collection title", "Seven oils, *one flacon*", "rich"),
@@ -119,12 +137,19 @@ GROUPS = [
         ("rev.form", "Reviews: form title", "Write a review", "line"),
         ("rev.name", "Reviews: name box", "Your name", "line"),
         ("rev.body", "Reviews: review box", "Your review", "line"),
-        ("rev.public", "Reviews: note under the form", "Your name and review will be shown on this page.", "line"),
-        ("rev.submit", "Reviews: button", "Post review", "line"),
-        ("rev.sending", "Reviews: button while sending", "Posting", "line"),
-        ("rev.thanks", "Reviews: thank you", "Thank you. Your review is on the page.", "line"),
+        ("rev.public", "Reviews: note under the form", "We check every review before it goes up. Approved reviews show here with your name, your photos and a verified mark.", "line"),
+        ("rev.submit", "Reviews: button", "Send review", "line"),
+        ("rev.sending", "Reviews: button while sending", "Sending", "line"),
+        ("rev.thanks", "Reviews: thank you", "Thank you. We check every review first; yours will show here, marked verified, once it is approved.", "line"),
+        ("rev.verified", "Reviews: verified line above the list", "Verified reviews", "line"),
+        ("rev.verified_note", "Reviews: what verified means", "Every review here was checked and approved by {brand} before it was published.", "text"),
+        ("rev.badge", "Reviews: the mark on each review", "Verified", "line"),
+        ("rev.stars", "Reviews: stars box", "Your rating", "line"),
+        ("rev.photos", "Reviews: photo button", "Add photos", "line"),
+        ("rev.photos_note", "Reviews: photo note", "Up to 3, JPG, PNG or WebP (optional)", "line"),
+        ("pdp.faq", "Product questions: title ({name})", "About {name}", "line"),
         ("rev.more", "Reviews: button that shows the rest", "Show all reviews", "line"),
-        ("rev.error", "Reviews: when something goes wrong", "Your review could not be posted. Please try again.", "line"),
+        ("rev.error", "Reviews: when something goes wrong", "Your review could not be sent. Please try again.", "line"),
         ("pdp.next", "Next product label", "Next", "line"),
         ("pdp.viewing_title", "Viewing title ({name})", "Smell {name} before you decide.", "line"),
         ("pdp.viewing_text", "Viewing text", "We bring the flacon to you, with the others if you like, so you can try it on your own skin.", "text"),
@@ -147,6 +172,17 @@ GROUPS = [
         ("shop.intro", "Introduction", "Choose an oil and a size. {courier} delivers it anywhere in Pakistan. Pay cash on delivery, or by bank transfer and send us the screenshot on WhatsApp.", "text"),
         ("shop.film", "Link to the film", "Watch its film", "line"),
         ("shop.details", "Link to a product without a film", "See details", "line"),
+    ]),
+    ("Oud, attar and guide pages", [
+        ("oud.title", "Oud page: title", "Pure oud oil *in Pakistan*", "rich"),
+        ("oud.intro", "Oud page: introduction", "Four pure ouds: aged kinam, Cambodian, and two from Sri Lanka. Each is distilled with water in copper, with 0% chemical additions, and sold in 3 ml crystal bottles. {courier} delivers anywhere in Pakistan, and you can pay in cash at the door.", "text"),
+        ("attar.title", "Attar page: title", "Pure attar *in Pakistan*", "rich"),
+        ("attar.intro", "Attar page: introduction", "Three alcohol-free attars: French jasmine, Indian sandalwood and Iranian zafran (saffron). One plant and water in each, and nothing else. 3 ml crystal bottles, delivered by {courier} with cash on delivery.", "text"),
+        ("guides.label", "Guides: label", "Guides", "line"),
+        ("guides.title", "Guides: title", "Oud and attar, *in plain words*", "rich"),
+        ("guides.intro", "Guides: introduction", "What pure oud costs, how to check it, which one to choose and how to wear it.", "text"),
+        ("guides.products", "Guides: title above the products", "In this guide", "line"),
+        ("foot.guides", "Footer: guides column title", "Good to know", "line"),
     ]),
     ("Bag", [
         ("bag.title", "Title", "Your bag", "line"),
@@ -239,7 +275,7 @@ PAGES = {
 An order is placed when you complete checkout on this site. We confirm every order by phone, WhatsApp or email before we send it. We may cancel an order if a product is no longer available or the details given cannot be confirmed; any payment taken is then refunded in full.
 
 ## Prices and payment
-Prices are shown in Pakistani rupees and include the presentation box and numbering. You can pay in two ways: in cash on delivery, or by bank transfer to our account. After a bank transfer, send us the payment screenshot on WhatsApp; we send the order once the payment is confirmed. Prices may change between lots.
+Prices are shown in Pakistani rupees, with the price in US dollars beside them, and include the presentation box and numbering. Orders on this site are charged in rupees. You can pay in two ways: in cash on delivery, or by bank transfer to our account. After a bank transfer, send us the payment screenshot on WhatsApp; we send the order once the payment is confirmed. Prices may change between lots.
 
 ## Delivery
 We deliver across Pakistan with Daewoo Fastex. Delivery charges, if any, are shown before you place your order.
@@ -258,7 +294,7 @@ Questions about these terms: {email}."""),
     "privacy": ("Privacy policy", """This policy is a starting point and should be reviewed by your own legal adviser.
 
 ## What we collect
-When you order, we collect your name, phone number, delivery address and, if you give it, your email. When you request a viewing, we collect your name, phone number and anything you tell us. We store the time of each request and a technical address used to stop abuse.
+When you order, we collect your name, phone number, delivery address and, if you give it, your email. When you request a viewing, we collect your name, phone number and anything you tell us. When you write a review, we keep your name, your words, your stars and any photos you add, and we show them on the site once we have approved the review. We store the time of each request and a technical address used to stop abuse.
 
 ## Payments
 If you pay by bank transfer, the payment screenshot you send us on WhatsApp is used only to confirm your payment.
