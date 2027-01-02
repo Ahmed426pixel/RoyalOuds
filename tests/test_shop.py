@@ -3,7 +3,7 @@
 Run from the project folder:   python -m pytest -q tests
 They use a temporary database, so your real data is never touched.
 """
-import io, os, re, sys, tempfile
+import io, json, os, re, sys, tempfile
 
 import pytest
 
@@ -68,40 +68,40 @@ def test_pages_render(c):
     r = c.get("/")
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    for name in ["French", "Sandal Oud", "Ceylon", "Iranian", "Silani", "Cambodi", "Kinam"]:
+    for name in ["French", "Indian Sandalwood", "Ceylon", "Iranian", "Silani", "Cambodi", "Kinam"]:
         assert name in html
-    assert "Rs 750,000" in html                         # Sandal Oud's price from catalog.py
-    for u in ["/attar/sandal-oud", "/shop", "/terms", "/privacy", "/delivery"]:
+    assert "Rs 8,500" in html                         # Indian Sandalwood's price from catalog.py
+    for u in ["/attar/indian-sandalwood", "/shop", "/terms", "/privacy", "/delivery"]:
         assert c.get(u).status_code == 200
     assert c.get("/attar/nope").status_code == 404
-    p = c.get("/attar/sandal-oud").get_data(as_text=True)
+    p = c.get("/attar/indian-sandalwood").get_data(as_text=True)
     assert 'data-film' in p and 'id="buy"' in p and "Add to bag" in p
 
 
 # ---------------------------------------------------------------- the bag
 
 def test_cart(c):
-    r = add(c, "sandal-oud", 2)
+    r = add(c, "indian-sandalwood", 2)
     j = r.get_json()
-    assert j["ok"] and j["count"] == 2 and j["subtotal"] == 1500000
-    assert j["total_str"] == "Rs 1,500,000"
-    j = c.post("/api/cart", json={"variant_id": variant_of("sandal-oud"), "qty": 1, "mode": "set"}).get_json()
+    assert j["ok"] and j["count"] == 2 and j["subtotal"] == 17000
+    assert j["total_str"] == "Rs 17,000"
+    j = c.post("/api/cart", json={"variant_id": variant_of("indian-sandalwood"), "qty": 1, "mode": "set"}).get_json()
     assert j["count"] == 1
     j = add(c, "oud-kinam").get_json()
     assert j["count"] == 2 and len(j["lines"]) == 2
-    j = c.post("/api/cart", json={"variant_id": variant_of("sandal-oud"), "qty": 0, "mode": "set"}).get_json()
+    j = c.post("/api/cart", json={"variant_id": variant_of("indian-sandalwood"), "qty": 0, "mode": "set"}).get_json()
     assert j["count"] == 1
     assert c.post("/api/cart", json={"variant_id": 99999, "qty": 1}).status_code == 404
-    assert c.post("/api/cart", data={"variant_id": variant_of("sandal-oud")}).status_code == 415     # forms from other sites are refused
+    assert c.post("/api/cart", data={"variant_id": variant_of("indian-sandalwood")}).status_code == 415     # forms from other sites are refused
     j = c.post("/api/cart", json={"variant_id": variant_of("oud-kinam"), "qty": 500, "mode": "set"}).get_json()
     assert j["lines"][0]["qty"] == 20                                                               # capped
 
 
 def test_delivery_fee_and_free_over(c):
-    setting(delivery_fee="500", free_over="1000000")
-    j = add(c, "iranian-zafran").get_json()                   # 380,000
-    assert j["delivery"] == 500 and j["total"] == 380500 and "Free delivery on orders over" in j["free_note"]
-    j = add(c, "sandal-oud").get_json()                         # 1,130,000 > 1,000,000
+    setting(delivery_fee="500", free_over="10000")
+    j = add(c, "iranian-zafran").get_json()                   # 5,600
+    assert j["delivery"] == 500 and j["total"] == 6100 and "Free delivery on orders over" in j["free_note"]
+    j = add(c, "indian-sandalwood").get_json()                         # 14,100 > 10,000
     assert j["delivery"] == 0 and j["delivery_str"] == "Free"
     setting(delivery_fee="0", free_over="0")
 
@@ -109,7 +109,7 @@ def test_delivery_fee_and_free_over(c):
 # ---------------------------------------------------------------- checkout: cash on delivery and bank transfer
 
 def test_checkout_validation(c):
-    add(c, "sandal-oud")
+    add(c, "indian-sandalwood")
     r = c.post("/api/checkout", json=customer(name="", phone="12", city="", address="x", email="bad", method="zzz"))
     assert r.status_code == 422
     e = r.get_json()["errors"]
@@ -127,10 +127,10 @@ def test_cod_order_and_stock(c):
     assert r.status_code == 200 and j["ok"] and j["redirect"].startswith("/order/")
     assert db.execute("SELECT stock FROM variants WHERE id=?", (vid,)).fetchone()[0] == 0
     o = db.execute("SELECT * FROM orders ORDER BY id DESC").fetchone()
-    assert o["method"] == "cod" and o["payment"] == "unpaid" and o["status"] == "new" and o["total"] == 1180000
+    assert o["method"] == "cod" and o["payment"] == "unpaid" and o["status"] == "new" and o["total"] == 114000
     assert c.get("/api/cart").get_json()["count"] == 0                  # bag emptied
     page = c.get(j["redirect"]).get_data(as_text=True)
-    assert o["number"] in page and "Rs 1,180,000" in page and "keep" in page
+    assert o["number"] in page and "Rs 114,000" in page and "keep" in page
     assert c.get(j["redirect"][:-3] + "abc").status_code == 404         # wrong secret link
     # sold out now: the shop says so and it cannot be added
     assert "Sold out" in c.get("/attar/silani-oud").get_data(as_text=True)
@@ -154,12 +154,12 @@ def test_last_bottle_race():
 
 
 def test_cod_limit(c):
-    setting(cod_max="500000")
-    add(c, "sandal-oud")                                          # 750,000 > 500,000
+    setting(cod_max="5000")
+    add(c, "indian-sandalwood")                                          # 8,500 > 5,000
     r = c.post("/api/checkout", json=customer())
     assert r.status_code == 422 and "method" in r.get_json()["errors"]
     page = c.get("/checkout").get_data(as_text=True)
-    assert "Cash on delivery is available for orders up to Rs 500,000" in page
+    assert "Cash on delivery is available for orders up to Rs 5,000" in page
     setting(cod_max="0")
 
 
@@ -210,7 +210,7 @@ def test_old_zarin_database_is_renamed():
         for k, v in (("brand", "Zarin"), ("order_prefix", "ZR"), ("email", "orders@zarin.example"),
                      ("text.hero.title", "Zarin, *by hand*")):
             db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", (k, v))
-        db.execute("DELETE FROM settings WHERE key IN ('v3','v4')")
+        db.execute("DELETE FROM settings WHERE key IN ('v3','v4','v5')")
     store.init(db)
     s = store.all_settings(db)
     assert s["brand"] == "RoyaleOuds" and s["order_prefix"] == "RO" and s["email"] == "orders@royaleouds.example"
@@ -238,7 +238,7 @@ def test_bundled_courier_logo(c):
 
 def test_seo(c):
     home = c.get("/").get_data(as_text=True)
-    assert "<title>RoyaleOuds | Buy Oud Oil &amp; Attar Online in Pakistan</title>" in home
+    assert "<title>Pure Oud Oil &amp; Attar Online in Pakistan | RoyaleOuds</title>" in home
     assert 'rel="canonical"' in home and 'property="og:image"' in home and 'name="keywords"' in home
     assert '"@type":"FAQPage"' in home and '"OnlineStore"' in home and '"ItemList"' in home
     assert "What is oud?" in home
@@ -248,7 +248,7 @@ def test_seo(c):
     r = c.get("/robots.txt").get_data(as_text=True)
     assert "Disallow: /admin" in r and "Sitemap: http" in r
     sm = c.get("/sitemap.xml").get_data(as_text=True)
-    assert "/attar/sandal-oud</loc>" in sm and "image:loc" in sm and "/shop</loc>" in sm
+    assert "/attar/indian-sandalwood</loc>" in sm and "image:loc" in sm and "/shop</loc>" in sm
     assert c.get("/favicon.ico").status_code == 200 and c.get("/site.webmanifest").get_json()["name"] == "RoyaleOuds"
     assert "noindex" in c.get("/checkout").headers.get("X-Robots-Tag", "noindex")
     assert c.get("/attar/sandool").status_code == 404 or c.get("/attar/sandool").status_code == 301
@@ -268,7 +268,7 @@ def test_security_headers(c):
 # ---------------------------------------------------------------- viewing requests
 
 def test_enquiry(c):
-    r = c.post("/api/enquiry", json=dict(name="Bilal", phone="0321 7654321", attar="sandal-oud", message="Weekend please"))
+    r = c.post("/api/enquiry", json=dict(name="Bilal", phone="0321 7654321", attar="indian-sandalwood", message="Weekend please"))
     assert r.get_json()["ok"]
     assert c.post("/api/enquiry", json=dict(name="B", phone="1")).status_code == 422
 
@@ -362,14 +362,14 @@ def test_admin_settings_text_and_pages():
 def test_admin_products():
     c = admin_client()
     db = con()
-    p = db.execute("SELECT * FROM products WHERE slug='sandal-oud'").fetchone()
+    p = db.execute("SELECT * FROM products WHERE slug='indian-sandalwood'").fetchone()
     v = db.execute("SELECT * FROM variants WHERE product_id=?", (p["id"],)).fetchone()
     url = f"/admin/products/{p['id']}"
     t = csrf(c, url)
-    form = {"csrf": t, "name": "Sandal Oud", "italic": "Oud", "kind": p["kind"], "edition": "40", "oil": p["oil"], "position": "2",
+    form = {"csrf": t, "name": "Indian Sandalwood", "italic": "Sandalwood", "kind": p["kind"], "edition": "40", "oil": p["oil"], "position": "2",
             "active": "on", "line": p["line"], "story": p["story"], "top": p["top"], "heart": p["heart"], "base": p["base"],
             "vcount": "4",
-            "v0-id": str(v["id"]), "v0-amount": "500", "v0-unit": "mg", "v0-price": "95,000", "v0-compare": "110000", "v0-stock": "3", "v0-active": "on",
+            "v0-id": str(v["id"]), "v0-amount": "500", "v0-unit": "mg", "v0-price": "95,000", "v0-usd": "340", "v0-compare": "110000", "v0-stock": "3", "v0-active": "on",
             "v1-id": "", "v1-amount": "1", "v1-unit": "tola", "v1-price": "180000", "v1-stock": "", "v1-active": "on",
             "v2-id": "", "v2-amount": "", "v2-price": "", "v3-id": "", "v3-amount": "", "v3-price": "",
             "ch0-title": "Shaved thin.", "ch0-body": "Body", "ch0-a": "10", "ch0-b": "80"}
@@ -377,19 +377,19 @@ def test_admin_products():
     assert r.status_code == 302, r.get_data(as_text=True)[:500]
     vs = db.execute("SELECT * FROM variants WHERE product_id=? ORDER BY position", (p["id"],)).fetchall()
     assert [(x["amount"], x["unit"], x["price"], x["stock"]) for x in vs] == [(500, "mg", 95000, 3), (1, "tola", 180000, None)]
-    page = c.get("/attar/sandal-oud").get_data(as_text=True)
-    assert "500 mg" in page and "1 tola" in page and "Rs 95,000" in page and "Rs 110,000" in page and "Only 3 left" in page
+    page = c.get("/attar/indian-sandalwood").get_data(as_text=True)
+    assert "500 mg" in page and "1 tola" in page and "Rs 95,000" in page and "Rs 110,000" in page and "$340" in page and "Only 3 left" in page
     assert "From Rs 95,000" in c.get("/").get_data(as_text=True)
     # bad italic part and a size without price are refused, nothing changes
     form2 = dict(form, italic="xyz", **{"v1-price": "0"})
     r = c.post(url, data=form2)
     assert r.status_code == 400
-    assert db.execute("SELECT n2 FROM products WHERE id=?", (p["id"],)).fetchone()[0] == "Oud"
+    assert db.execute("SELECT n2 FROM products WHERE id=?", (p["id"],)).fetchone()[0] == "Sandalwood"
     # hide it
     form3 = dict(form)
     form3.pop("active")
     c.post(url, data=form3)
-    assert c.get("/attar/sandal-oud").status_code == 404 and "/attar/sandal-oud" not in c.get("/shop").get_data(as_text=True)
+    assert c.get("/attar/indian-sandalwood").status_code == 404 and "/attar/indian-sandalwood" not in c.get("/shop").get_data(as_text=True)
     c.post(url, data=form)
     # new product with a photo, no film
     from PIL import Image
@@ -455,49 +455,152 @@ def test_phone_films(c):
     home = c.get("/").get_data(as_text=True)
     assert 'data-video="/films/house"' in home and home.count("data-va=") == 9
     assert 'data-video="/films/oud-kinam"' in c.get("/attar/oud-kinam").get_data(as_text=True)
-    for slug in ["house"] + [p["slug"] for p in store.products(con())]:
+    for slug in ["house"] + [p["film_dir"] for p in store.products(con())]:
         for shape in "pw":
             r = c.get(f"/films/{slug}-{shape}.mp4", headers={"Range": "bytes=0-99"})     # iPhones ask for pieces
             assert r.status_code == 206 and len(r.data) == 100 and r.mimetype == "video/mp4", (slug, shape)
     assert c.get("/films/../app.py").status_code == 404 and c.get("/films/none.mp4").status_code == 404
 
 
+def photo_b64(size=(3000, 2000), fmt="JPEG", **kw):
+    import base64
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", size, (120, 60, 20)).save(buf, fmt, **kw)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
 def test_reviews(c):
-    post = lambda **k: c.post("/api/review", json={**dict(product="oud-kinam", name="Bilal", review="Deep and warm.\n\nLasts all day."), **k})
+    from PIL import Image
+    post = lambda **k: c.post("/api/review", json={**dict(product="oud-kinam", name="Bilal", review="Deep and warm.\n\nLasts all day.", rating=5), **k})
     page = lambda s="oud-kinam": A.test_client().get(f"/attar/{s}").get_data(as_text=True)
-    assert "Be the first" in page() and 'class="rev-empty" hidden' not in page()
+    assert "Be the first" in page() and "checked and approved by RoyaleOuds" in page()
     assert c.post("/api/review", data=dict(product="oud-kinam", name="x", review="y")).status_code == 415
-    assert set(post(name=" ", review="").get_json()["errors"]) == {"name", "review"}
+    assert set(post(name=" ", review="", rating=None).get_json()["errors"]) == {"name", "review", "rating"}
+    assert post(rating=6).status_code == 422 and post(rating="5 OR 1").status_code == 422
     assert post(review="buy at www.spam.com").status_code == 422 and post(review="x" * 1001).status_code == 422
     assert post(product="nope").status_code == 404 and post(website="bot").status_code == 422
     assert c.post("/api/review", json=["x"]).status_code == 404
-    r = post(name="Bilal <script>alert(1)</script>")
-    assert r.status_code == 200 and r.get_json()["review"]["name"].startswith("Bilal")
+    # photos: at most three, and only real pictures
+    assert "photos" in post(photos=[photo_b64()] * 4).get_json()["errors"]
+    for bad in ("data:image/png;base64,PHN2Zz4=", "not base64 at all", 7):
+        assert "photos" in post(photos=[bad]).get_json()["errors"]
+    assert store.reviews(con()) == []
+    exif = Image.Exif(); exif[0x010e] = "SECRET-PLACE"
+    r = post(name="Bilal <script>alert(1)</script>", photos=[photo_b64(exif=exif), photo_b64((400, 400), "PNG")])
+    assert r.status_code == 200 and r.get_json() == {"ok": True}
     assert post(name="Bilal <script>alert(1)</script>").status_code == 409                # the same one twice
+    rev = store.reviews(con())[0]
+    files = [os.path.join(shop.app.static_folder, x) for x in rev["photos"]]
+    assert len(files) == 2 and all(x.startswith("uploads/review-") and x.endswith(".webp") for x in rev["photos"])
+    assert max(Image.open(files[0]).size) == 1400 and b"SECRET-PLACE" not in open(files[0], "rb").read()
+    # it waits: nothing is on the site until the shop approves it
+    assert rev["status"] == "pending" and "Lasts all day." not in page() and rev["photos"][0] not in page() and "aggregateRating" not in page()
+    rid, pid = rev["id"], rev["product_id"]
+    assert c.get("/admin/reviews").status_code == 302
+    c.post(f"/admin/reviews/{rid}", data=dict(action="approve"))
+    ad = admin_client()
+    assert ad.post(f"/admin/reviews/{rid}", data=dict(action="approve")).status_code == 302 and store.reviews(con())[0]["status"] == "pending"
+    tok = csrf(ad, "/admin/reviews")
+    html = ad.get("/admin/reviews").get_data(as_text=True)
+    assert "Lasts all day." in html and rev["photos"][0] in html and "Approve" in html and "<script>alert(1)" not in html
+    act = lambda **k: ad.post(f"/admin/reviews/{rid}", data=dict(csrf=tok, **k))
+    act(action="approve")
     html = page()
     assert "Lasts all day." in html and "<script>alert(1)" not in html and "&lt;script&gt;alert(1)" in html
-    assert 'class="rev-empty" hidden' in html and "Lasts all day." not in page("sandal-oud")
-    for i in range(4):
-        assert post(name=f"Guest {i}", review="Very good. I liked it.").status_code == 200
-    assert post(name="Guest 9").status_code == 429
-    # the admin can edit and delete; nobody else can
-    rid = store.reviews(con())[-1]["id"]
-    assert c.get("/admin/reviews").status_code == 302
-    c.post(f"/admin/reviews/{rid}", data=dict(action="delete"))
-    assert len(store.reviews(con())) == 5
-    ad = admin_client()
-    assert ad.post(f"/admin/reviews/{rid}", data=dict(action="delete")).status_code == 302 and len(store.reviews(con())) == 5
-    tok = csrf(ad, "/admin/reviews")
-    ad.post(f"/admin/reviews/{rid}", data=dict(csrf=tok, name="Bilal A.", body="Deep, warm and long."))
+    assert rev["photos"][0] in html and 'class="rev-ok"' in html and "Lasts all day." not in page("indian-sandalwood")
+    ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', html, re.S)]
+    prod = next(n for x in ld for n in x.get("@graph", []) if n["@type"] == "Product")
+    assert prod["aggregateRating"]["ratingValue"] == 5 and prod["aggregateRating"]["reviewCount"] == 1
+    # edit the words, take a photo off, reject, and delete
+    act(name="Bilal A.", body="Deep, warm and long.")
     html = page()
     assert "Bilal A." in html and "Deep, warm and long." in html and "Lasts all day." not in html
-    ad.post(f"/admin/reviews/{rid}", data=dict(csrf=tok, name="", body=""))
+    act(name="", body="")
     assert "Deep, warm and long." in page()
-    pid = store.reviews(con())[0]["product_id"]
-    assert ad.post(f"/admin/reviews/{rid}", data=dict(csrf=tok, action="delete", back=str(pid))).location.endswith(f"product={pid}")
-    assert "Bilal A." not in page() and len(store.reviews(con())) == 4
-    assert "Guest 1" in ad.get(f"/admin/reviews?product={pid}").get_data(as_text=True)
+    act(action="photo", photo="../../store.py"); act(action="photo", photo=rev["photos"][1])
+    assert not os.path.exists(files[1]) and os.path.exists(files[0]) and store.reviews(con())[0]["photos"] == rev["photos"][:1]
+    act(action="reject")
+    assert "Deep, warm and long." not in page() and "Deep, warm and long." in ad.get("/admin/reviews?show=rejected").get_data(as_text=True)
+    act(action="approve"); act(action="wait")
+    assert "Deep, warm and long." not in page()
+    for i in range(4):
+        assert post(name=f"Guest {i}", review="Very good. I liked it.", rating=4).status_code == 200
+    assert post(name="Guest 9").status_code == 429
+    assert "Reviews <b>5</b>" in ad.get("/admin/").get_data(as_text=True)
+    assert act(action="delete", back=str(pid), show="pending").location.endswith(f"product={pid}&show=pending")
+    assert len(store.reviews(con())) == 4 and not os.path.exists(files[0])
     con().execute("DELETE FROM reviews")
+
+
+def test_prices_names_and_purity(c):
+    db = con()                                                  # an earlier test sold the sandalwood by the tola
+    pid = db.execute("SELECT id FROM products WHERE slug='indian-sandalwood'").fetchone()[0]
+    db.execute("DELETE FROM variants WHERE product_id=? AND unit='tola'", (pid,))
+    db.execute("UPDATE variants SET amount=3, unit='ml', price=8500, price_usd=30, stock=NULL, compare_at=NULL WHERE product_id=?", (pid,))
+    want = {"iranian-zafran": (5600, 20), "indian-sandalwood": (8500, 30), "french-jasmine": (16800, 60), "oud-kinam": (85000, 300),
+            "ceylon-oud": (57000, 200), "silani-oud": (57000, 200), "oud-cambodi": (29000, 100)}
+    assert {p["slug"]: (p["price"], p["price_usd"]) for p in store.products(con())} == want
+    for slug, (pkr, usd) in want.items():
+        html = c.get(f"/attar/{slug}").get_data(as_text=True)
+        assert f"Rs {pkr:,}" in html and f"${usd}" in html and "3 ml" in html and "0% chemicals" in html
+        assert f'"price":"{pkr}"' in html.replace(" ", "") and "VideoObject" in html and f"img/logo/{slug}.svg" in html
+    for u in ("/", "/shop", "/oud", "/attar", "/terms", "/delivery", "/guides", "/sitemap.xml"):
+        html = c.get(u).get_data(as_text=True)
+        assert "Sandal Oud" not in html and "/attar/sandal-oud" not in html, u
+    assert "0% chemical additions" in c.get("/").get_data(as_text=True)
+    assert c.get("/attar/sandal-oud").location.endswith("/attar/indian-sandalwood")
+
+
+def test_old_shop_gets_new_prices_once():
+    """A database from December 2026: old sizes, old name, and one text the owner has changed herself."""
+    db = con()
+    p = db.execute("SELECT * FROM products WHERE film_dir='sandal-oud'").fetchone()
+    k = db.execute("SELECT * FROM products WHERE film_dir='oud-kinam'").fetchone()
+    with store.tx(db):
+        db.execute("UPDATE products SET slug='sandal-oud', name='Sandal Oud', n1='Sandal', n2='Oud', img_card='img/sandal-oud-card.webp', story='My own Sandal Oud story' WHERE id=?", (p["id"],))
+        db.execute("DELETE FROM redirects WHERE old_slug='sandal-oud'")
+        db.execute("UPDATE products SET story='Words the owner wrote' WHERE id=?", (k["id"],))
+        db.execute("UPDATE variants SET amount=50, price=650000, price_usd=NULL WHERE product_id=?", (k["id"],))
+        db.execute("INSERT INTO variants(product_id,amount,unit,price,position,active) VALUES(?,100,'ml',999999,2,1)", (k["id"],))
+        db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('text.about.p1','Our Sandal Oud is soft.')")
+        db.execute("DELETE FROM settings WHERE key='v5'")
+    store.init(db)
+    q = store.product(db, p["id"])
+    assert (q["slug"], q["name"], q["img_card"]) == ("indian-sandalwood", "Indian Sandalwood", "img/indian-sandalwood-card.webp")
+    assert q["story"] == "My own Indian Sandalwood story" and store.redirect_for(db, "sandal-oud") == "indian-sandalwood"
+    q = store.product(db, k["id"])
+    assert q["story"] == "Words the owner wrote" and [(v["label"], v["price"]) for v in q["variants"]] == [("3 ml", 85000)] and len(q["all_variants"]) == 2
+    assert store.all_settings(db)["text.about.p1"] == "Our Indian Sandalwood is soft."
+    with store.tx(db):                                          # and a price changed in the admin afterwards stays
+        db.execute("UPDATE variants SET price=90000 WHERE product_id=? AND active=1", (k["id"],))
+    store.init(db)
+    assert store.product(db, k["id"])["price"] == 90000
+    with store.tx(db):
+        db.execute("DELETE FROM settings WHERE key='text.about.p1'")
+        db.execute("DELETE FROM variants WHERE product_id=? AND active=0", (k["id"],))
+        db.execute("UPDATE variants SET price=85000 WHERE product_id=?", (k["id"],))
+        db.execute("UPDATE products SET story=? WHERE id=?", (k["story"], k["id"]))
+        db.execute("UPDATE products SET story=? WHERE id=?", (p["story"], p["id"]))
+
+
+def test_guides_and_landing_pages(c):
+    import guides
+    sm = c.get("/sitemap.xml").get_data(as_text=True)
+    titles = set()
+    for g in guides.GUIDES:
+        html = c.get(f"/guides/{g['key']}").get_data(as_text=True)
+        assert f"/guides/{g['key']}</loc>" in sm and '"Article"' in html and "{pricelist}" not in html and "](/" not in html
+        assert all(store.products(con()) and any(p["slug"] == s for p in store.products(con())) for s in g["products"])
+        for href in set(re.findall(r'href="(/[a-z][^"#?]*)', html)):
+            assert c.get(href).status_code in (200, 302), href
+        titles.add(re.search(r"<title>(.*?)</title>", html).group(1))
+    assert len(titles) == len(guides.GUIDES) and c.get("/guides/nope").status_code == 404
+    oud, attar = c.get("/oud").get_data(as_text=True), c.get("/attar").get_data(as_text=True)
+    assert oud.count('class="shop-item"') == 4 and attar.count('class="shop-item"') == 3 and "/oud</loc>" in sm
+    assert "Rs 85,000" in c.get("/guides/oud-price-in-pakistan").get_data(as_text=True)
+    ad = admin_client()
+    assert "guides/how-to-check-pure-oud" in ad.get("/admin/pages").get_data(as_text=True)
 
 
 def test_uploads_go_to_vercel_blob(monkeypatch):
